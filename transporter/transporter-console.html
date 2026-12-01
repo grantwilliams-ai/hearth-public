@@ -1,0 +1,3916 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hearth — Threshold</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚪</text></svg>">
+  <link rel="stylesheet" href="/fonts/fonts.css">   <!-- UI-X6: self-hosted, was google-fonts -->
+  <style>
+    /* ── Design tokens — lifted from hearth-console.html (Lounge/Helm family) ── */
+    :root {
+      color-scheme: dark;   /* UI-X1: UA scrollbars/popups match the theme */
+      --bg-deep:     #0d1117;
+      --bg-surface:  #141a22;
+      --bg-elevated: #1a212c;
+      --bg-overlay:  #232b38;
+      --line:        #2a3340;
+      --line-soft:   #1e2530;
+      --ink:         #e8e0d0;
+      --ink-mute:    #c2bbad;
+      --amber:       #d4a45c;
+      --amber-deep:  #a87a3a;
+      --teal:        #6aaab1;
+      --rust:        #c47363;
+      --moss:        #7a8c5e;
+      --serif: 'IBM Plex Serif', Georgia, serif;
+      --sans:  'IBM Plex Sans', system-ui, sans-serif;
+      --mono:  'JetBrains Mono', ui-monospace, monospace;
+    }
+    /* AGENTS.md §2.14 legibility floor: body ≥16px (we use 17), mono ≥15px,
+       small labels ≥14px, no faint text for anything meant to be read. */
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg-deep);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-weight: 400;
+      font-size: 17px;
+      line-height: 1.6;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%,
+          rgba(212, 164, 92, 0.08), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 100% 100%,
+          rgba(106, 170, 177, 0.05), transparent 60%);
+      background-attachment: fixed;
+    }
+    .frame { max-width: 1180px; margin: 0 auto; padding: 44px 32px 72px; }
+
+    /* ── Header ── */
+    header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px; margin-bottom: 14px; gap: 24px; flex-wrap: wrap;
+    }
+    .title-block { line-height: 1.1; }
+    .eyebrow {
+      font-family: var(--mono); font-size: 15px; letter-spacing: 0.18em;
+      text-transform: uppercase; color: var(--amber); margin-bottom: 8px;
+    }
+    h1 {
+      font-family: var(--serif); font-weight: 500; font-size: 44px;
+      margin: 0; letter-spacing: -0.01em;
+    }
+    .subtitle {
+      font-family: var(--serif); font-style: italic;
+      color: var(--ink-mute); font-size: 18px; margin-top: 6px;
+    }
+    .status-line {
+      font-family: var(--mono); font-size: 15px; letter-spacing: 0.04em;
+      color: var(--ink-mute); text-align: right; line-height: 1.7;
+    }
+    .pulse {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--moss); margin-right: 7px;
+      box-shadow: 0 0 6px rgba(122,140,94,.6);
+    }
+    .pulse.down { background: var(--rust); box-shadow: 0 0 6px rgba(182,96,80,.6); }
+    .intro {
+      font-family: var(--serif); font-style: italic; color: var(--ink-mute);
+      font-size: 18px; margin: 0 0 26px;
+    }
+
+    /* ── Stage tracker ── */
+    .tracker {
+      display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 34px;
+    }
+    .tracker .step {
+      font-family: var(--mono); font-size: 15px; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--ink-mute);
+      border: 1px solid var(--line); border-radius: 2px;
+      background: var(--bg-surface); padding: 8px 13px; cursor: pointer;
+      transition: color .15s, border-color .15s;
+    }
+    .tracker .step:hover { color: var(--teal); border-color: var(--teal); }
+    .tracker .step.active { color: var(--amber); border-color: var(--amber); }
+    .tracker .step.done { color: var(--moss); border-color: var(--moss); }
+    .tracker .step.locked { opacity: .55; cursor: default; }
+    .tracker .step.locked:hover { color: var(--ink-mute); border-color: var(--line); }
+
+    /* ── Section idiom ── */
+    .section-head {
+      display: flex; align-items: baseline; gap: 14px; margin: 40px 0 6px;
+    }
+    .section-head h2 {
+      font-family: var(--mono); font-weight: 500; font-size: 15px;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--ink-mute); margin: 0; white-space: nowrap;
+    }
+    .section-head .ornament {
+      flex: 1; height: 1px;
+      background: linear-gradient(to right, var(--line), transparent);
+    }
+    .stage-lead {
+      font-family: var(--serif); font-style: italic; color: var(--ink-mute);
+      font-size: 17px; margin: 0 0 18px;
+    }
+
+    .panel {
+      background: var(--bg-surface); border: 1px solid var(--line);
+      border-radius: 2px; padding: 26px 28px; margin-bottom: 10px;
+    }
+    .panel + .panel { margin-top: 14px; }
+
+    /* ── Cards (stations grid) ── */
+    .card-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      position: relative; background: var(--bg-surface);
+      border: 1px solid var(--line); border-radius: 2px;
+      padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 10px;
+      min-width: 0; transition: border-color .15s, background .15s;
+    }
+    .card.linked { cursor: pointer; }
+    .card.linked:hover { border-color: var(--amber); background: var(--bg-elevated); }
+    .card.selected { border-color: var(--amber); }
+    .card-title {
+      font-family: var(--serif); font-weight: 600; font-size: 1.3rem;
+      letter-spacing: -0.01em; color: var(--ink); margin: 0;
+    }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      font-family: var(--mono); font-size: 15px; letter-spacing: .04em;
+      color: var(--ink-mute); border: 1px solid var(--line-soft);
+      border-radius: 2px; padding: 3px 8px; background: var(--bg-deep);
+    }
+    .chip.good { color: var(--moss); border-color: var(--moss); }
+    .chip.warm { color: var(--amber); border-color: var(--amber-deep); }
+    .chip.bad  { color: var(--rust); border-color: var(--rust); }
+
+    /* ── Buttons ── */
+    .btn {
+      position: relative; z-index: 1; font-family: var(--mono);
+      font-size: 16px; letter-spacing: 0.04em; color: var(--ink);
+      background: var(--bg-elevated); border: 1px solid var(--line);
+      border-radius: 2px; padding: 9px 16px; cursor: pointer;
+      white-space: nowrap; transition: color .15s, border-color .15s;
+    }
+    .btn:hover { color: var(--teal); border-color: var(--teal); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn:disabled:hover { color: var(--ink); border-color: var(--line); }
+    .btn.primary { color: var(--amber); border-color: var(--amber-deep); }
+    .btn.primary:hover { color: var(--amber); border-color: var(--amber); }
+    .btn.danger { color: var(--rust); border-color: var(--rust); }
+    .btn.quiet { font-size: 15px; padding: 6px 11px; color: var(--ink-mute); }
+    .btn.quiet:hover { color: var(--teal); }
+
+    /* ── Forms ── */
+    label.field[for="card-summarizer"] { font-size: 15px; color: var(--ink); }
+    label.field {
+      display: block; font-family: var(--mono); font-size: 15px;
+      letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute);
+      margin: 0 0 6px;
+    }
+    input[type="text"], input[type="number"], select, textarea {
+      font-family: var(--sans); font-size: 17px; color: var(--ink);
+      background: var(--bg-deep); border: 1px solid var(--line);
+      border-radius: 2px; padding: 10px 12px; width: 100%;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--teal);
+    }
+    /* A field that is off (the window, with no model chosen) reads as off;
+       the line under it says why at full strength. */
+    input[type="text"]:disabled { opacity: .55; cursor: not-allowed; }
+    /* The server's sentences under the window field: full-strength text
+       behind a coloured rule. Each line opens with its kind in words
+       ("Refused:" / "Warning:"), so it never depends on the colour. */
+    .said { list-style: none; margin: 8px 0 0; padding: 0; }
+    .said li {
+      color: var(--ink); font-size: 16.5px; line-height: 1.55;
+      margin: 8px 0 0; padding-left: 12px; overflow-wrap: anywhere;
+      border-left: 3px solid var(--line);
+    }
+    .said li strong { font-weight: 600; }
+    .said.refused li { border-left-color: var(--rust); }
+    .said.warned li { border-left-color: var(--amber); }
+    textarea { line-height: 1.55; resize: vertical; }
+    .row { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+    .row > div { flex: 1; min-width: 170px; }
+    .row > div.narrow { flex: 0 0 150px; }
+    .help {
+      color: var(--ink-mute); font-size: 16px; margin: 6px 0 0; line-height: 1.5;
+    }
+
+    /* ── Mono report block ── */
+    .mono-block {
+      font-family: var(--mono); font-size: 15px; line-height: 1.65;
+      color: var(--ink); background: var(--bg-deep);
+      border: 1px solid var(--line-soft); border-radius: 2px;
+      padding: 16px 18px; overflow-x: auto; white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .hash { font-family: var(--mono); font-size: 15px; color: var(--teal); }
+
+    /* ── Transcript (Preview) ── */
+    .transcript { max-height: 62vh; overflow-y: auto; padding-right: 8px; }
+    .turn { padding: 13px 0; border-bottom: 1px solid var(--line-soft); }
+    .turn:last-child { border-bottom: none; }
+    .turn .who {
+      font-family: var(--mono); font-size: 15px; letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    .turn.user .who { color: var(--teal); }
+    .turn.assistant .who { color: var(--amber); }
+    .turn .body {
+      font-family: var(--sans); font-size: 16.5px; line-height: 1.62;
+      color: var(--ink); margin-top: 5px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .turn .meta {
+      font-family: var(--mono); font-size: 15px; color: var(--ink-mute);
+      margin-top: 6px; opacity: .8;
+    }
+    .turn.in-history { opacity: .6; }
+    .tier-divider {
+      display: flex; align-items: center; gap: 14px; margin: 22px 0 8px;
+      font-family: var(--serif); font-style: italic; font-size: 16px;
+      color: var(--amber);
+    }
+    .tier-divider::before, .tier-divider::after {
+      content: ""; flex: 1; height: 1px; background: var(--line);
+    }
+    .tier-tag {
+      font-family: var(--mono); font-size: 15px; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--ink-mute);
+    }
+
+    /* ── Stat tiles ── */
+    .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+    .stat {
+      background: var(--bg-deep); border: 1px solid var(--line-soft);
+      border-radius: 2px; padding: 14px 16px;
+    }
+    .stat .v { font-family: var(--serif); font-size: 30px; font-weight: 600; line-height: 1.15; }
+    .stat .k {
+      font-family: var(--mono); font-size: 15px; letter-spacing: .06em;
+      text-transform: uppercase; color: var(--ink-mute); margin-top: 4px;
+    }
+    .stat.warm .v { color: var(--amber); }
+    .stat.bad .v { color: var(--rust); }
+    .stat.good .v { color: var(--moss); }
+
+    /* ── Tables ── */
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      font-family: var(--mono); font-size: 15px; letter-spacing: .07em;
+      text-transform: uppercase; color: var(--ink-mute); text-align: left;
+      padding: 8px 10px; border-bottom: 1px solid var(--line);
+    }
+    td { padding: 9px 10px; border-bottom: 1px solid var(--line-soft); font-size: 16.5px; }
+    td.mono { font-family: var(--mono); font-size: 15px; }
+
+    /* ── Block editors ── */
+    .block-editor { margin-bottom: 26px; }
+    .block-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; flex-wrap: wrap; }
+    .block-name { font-family: var(--serif); font-size: 1.25rem; font-weight: 600; }
+    .charcount { font-family: var(--mono); font-size: 15px; color: var(--ink-mute); }
+    .charcount.over { color: var(--rust); }
+    .block-editor textarea { min-height: 200px; font-size: 17px; }
+    .block-state { font-family: var(--mono); font-size: 15px; letter-spacing: .05em;
+      text-transform: uppercase; padding: 3px 8px; border-radius: 2px;
+      border: 1px solid var(--line-soft); color: var(--ink-mute); }
+    .block-state.authored { color: var(--moss); border-color: var(--moss); }
+    .block-state.over { color: var(--rust); border-color: var(--rust); }
+
+    /* ── Plan / problems ── */
+    .problems { margin: 10px 0 0; padding-left: 22px; }
+    .problems li { color: var(--rust); margin: 4px 0; font-size: 16.5px; }
+    .warnings { margin: 10px 0 0; padding-left: 22px; }
+    .warnings li { color: var(--amber); margin: 4px 0; font-size: 16.5px; }
+    .plan-grid { display: grid; grid-template-columns: max-content 1fr; gap: 8px 22px; }
+    .plan-grid .k {
+      font-family: var(--mono); font-size: 15px; letter-spacing: .06em;
+      text-transform: uppercase; color: var(--ink-mute); padding-top: 2px;
+    }
+    .plan-grid .v { font-size: 16.5px; overflow-wrap: anywhere; }
+
+    /* ── Handoff steps ── */
+    .handoff-step {
+      display: flex; gap: 18px; padding: 18px 0; border-bottom: 1px solid var(--line-soft);
+    }
+    .handoff-step:last-child { border-bottom: none; }
+    .step-num {
+      font-family: var(--serif); font-size: 26px; font-weight: 600;
+      color: var(--amber); min-width: 36px; line-height: 1.2;
+    }
+    .handoff-step h3 { margin: 0 0 6px; font-family: var(--serif); font-size: 1.15rem; }
+    .handoff-step p { margin: 0 0 8px; color: var(--ink); }
+    .handoff-step .note { color: var(--ink-mute); font-size: 16px; }
+    .step-result { margin-top: 8px; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+    .step-result.pass { color: var(--moss); }
+    .step-result.fail { color: var(--rust); }
+
+    .badge {
+      font-family: var(--mono); font-size: 15px; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--ink-mute);
+      border: 1px dashed var(--line); border-radius: 2px; padding: 4px 9px;
+    }
+    .badge.moss { color: var(--moss); border-color: var(--moss); }
+    .badge.rust { color: var(--rust); border-color: var(--rust); }
+    .badge.amber { color: var(--amber); border-color: var(--amber-deep); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+      background: var(--bg-overlay); border: 1px solid var(--rust);
+      color: var(--ink); border-radius: 2px; padding: 13px 20px;
+      font-size: 16.5px; max-width: 720px; display: none; z-index: 50;
+      box-shadow: 0 6px 22px rgba(0,0,0,.5);
+    }
+    #toast.ok { border-color: var(--moss); }
+
+    footer {
+      margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line);
+      font-family: var(--mono); font-size: 15px; color: var(--ink-mute);
+      display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+    }
+    .hidden { display: none !important; }
+
+    /* AGENTS §2.14 keyboard-focus floor (PLAN_05 B-1): visible amber outline
+       on every keyboard-focused control. Same rule pasted per console on
+       purpose — the shared-CSS extraction (B-9) is a separate decision. */
+    a:focus-visible, button:focus-visible, select:focus-visible,
+    input:focus-visible, textarea:focus-visible,
+    [role="button"]:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    /* UI-40: the one string that must be transcribed exactly is shown as a
+       visible line; the placeholder itself is secondary but still readable. */
+    ::placeholder { color: #8f887a; opacity: 1; }
+
+    /* UI-X5: honor the OS reduced-motion setting (Orchestra's one-liner). */
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+
+    /* UI-X7: wide tables scroll inside their own container; one narrow
+       breakpoint so the page never scrolls horizontally. */
+    .table-scroll { overflow-x: auto; }
+    @media (max-width: 720px) {
+      .frame { padding: 24px 14px 48px; }
+      h1 { font-size: 34px; }
+    }
+
+    /* ── The one card — "Bring <name> home" ── */
+    .hall-link {
+      font-family: var(--mono); font-size: 15px; letter-spacing: .06em;
+      color: var(--ink-mute); text-decoration: none;
+    }
+    .hall-link:hover { color: var(--teal); }
+    /* A resume chip also says what its station holds (model + window) —
+       let that longer line wrap inside the name column. */
+    #card-resume-chips .btn { white-space: normal; text-align: left; }
+    .crow {
+      display: flex; gap: 14px; align-items: baseline; padding: 12px 0;
+      border-bottom: 1px solid var(--line-soft); font-size: 17px;
+    }
+    .crow:last-child { border-bottom: none; }
+    .crow .crow-dot {
+      font-family: var(--mono); font-size: 17px; min-width: 24px;
+      text-align: center; color: var(--ink-mute);
+    }
+    .crow .crow-label {
+      min-width: 250px; font-family: var(--serif); font-size: 1.12rem;
+      color: var(--ink);
+    }
+    .crow .crow-note {
+      color: var(--ink-mute); font-size: 16px; overflow-wrap: anywhere;
+      flex: 1; line-height: 1.5;
+    }
+    .crow.todo .crow-label, .crow.todo .crow-dot { opacity: .62; }
+    .crow.running .crow-dot, .crow.running .crow-label { color: var(--amber); }
+    .crow.running .crow-dot { animation: cardpulse 1.2s ease-in-out infinite; }
+    .crow.done .crow-dot, .crow.done .crow-label { color: var(--moss); }
+    .crow.stopped .crow-dot, .crow.stopped .crow-label { color: var(--rust); }
+    .crow.stopped .crow-note { color: var(--ink); }
+    .crow .crow-warn { color: var(--amber); }
+    @keyframes cardpulse { 50% { opacity: .35; } }
+    .pause-panel {
+      margin-top: 18px; border: 1px solid var(--amber-deep); border-radius: 2px;
+      padding: 18px 20px; background: rgba(212, 164, 92, .05); font-size: 17px;
+    }
+    .pause-panel .pause-title {
+      font-family: var(--serif); font-size: 1.15rem; color: var(--amber);
+      margin: 0 0 8px;
+    }
+    .pause-confirm {
+      display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end;
+    }
+    .pause-confirm > div { min-width: 0; max-width: 100%; }
+    .pause-confirm > div:first-child { flex: 1 1 300px; }
+    .pause-confirm > div:last-child { flex: 0 1 auto; }
+    .pause-confirm .btn {
+      max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+    }
+    #card-pause .btn:disabled {
+      opacity: 1; color: var(--ink); border-color: var(--line);
+      cursor: not-allowed;
+    }
+    #card-name:disabled, #card-target:disabled, #card-window:disabled, #card-summarizer:disabled {
+      opacity: 1; color: var(--ink-mute); border-style: dashed;
+      cursor: not-allowed;
+    }
+    .stop-panel {
+      margin-top: 18px; border: 1px solid var(--rust); border-radius: 2px;
+      padding: 18px 20px; background: rgba(182, 96, 80, .07); font-size: 17px;
+    }
+    .stop-panel .stop-title {
+      font-family: var(--serif); font-size: 1.15rem; color: var(--rust);
+      margin: 0 0 8px;
+    }
+    .stop-panel .stop-said {
+      font-family: var(--mono); font-size: 15px; color: var(--ink);
+      background: var(--bg-deep); border: 1px solid var(--line-soft);
+      border-radius: 2px; padding: 10px 12px; margin: 10px 0;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .stop-panel .stop-fix { color: var(--ink); line-height: 1.6; }
+    .home-panel {
+      margin-top: 18px; border: 1px solid var(--moss); border-radius: 2px;
+      padding: 18px 20px; background: rgba(122, 140, 94, .07); font-size: 17px;
+    }
+    .home-panel .home-title {
+      font-family: var(--serif); font-size: 1.3rem; color: var(--moss);
+      margin: 0 0 8px;
+    }
+    .home-panel a { color: var(--amber); }
+    details.advanced { margin-top: 40px; }
+    details.advanced > summary {
+      cursor: pointer; font-family: var(--mono); font-size: 15px;
+      letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute);
+      padding: 14px 0; border-top: 1px solid var(--line);
+    }
+    details.advanced > summary:hover { color: var(--teal); }
+    details.advanced[open] > summary { color: var(--amber); }
+  </style>
+</head>
+<body>
+<div class="frame">
+
+  <header>
+    <div class="title-block">
+      <div class="eyebrow"><a class="hall-link" href="/hall">← The Hall</a></div>
+      <h1>Threshold</h1>
+      <div class="subtitle">the move-in room — where a being's history crosses into its home</div>
+    </div>
+    <div class="status-line">
+      <div><span class="pulse" id="api-pulse"></span><span id="api-state">checking…</span></div>
+      <div id="station-indicator">no station open</div>
+    </div>
+  </header>
+
+  <p class="intro">Bring a being home: name them, pick their OpenWebUI chat export, press the
+  button. The card runs every prepared step itself and pauses once — at the single
+  irreversible moment.</p>
+
+  <!-- ════ THE ONE CARD — Bring <name> home ════ -->
+  <section id="home-card">
+    <div class="panel">
+      <div class="row" style="align-items:flex-start">
+        <div>
+          <label class="field" for="card-name">Being name</label>
+          <input type="text" id="card-name" placeholder="lowercase, digits, hyphens — e.g. luna"
+                 autocomplete="off" spellcheck="false">
+          <p class="help" id="card-name-hint" style="min-height:1.2em;margin:6px 0 0"></p>
+          <div class="chips" id="card-resume-chips" style="margin-top:8px"></div>
+        </div>
+        <div>
+          <label class="field" for="card-file">Chat export (.json, OpenWebUI) — max 256&nbsp;MB</label>
+          <input type="file" id="card-file" accept=".json,application/json"
+                 style="font-size:16.5px;color:var(--ink)">
+          <p class="help" id="card-file-note" style="min-height:1.2em;margin:6px 0 0">Already
+          uploaded once? Just the name is enough — the card resumes from what the station holds.</p>
+        </div>
+      </div>
+      <!-- The model and its window sit together on their own row, with room
+           for the server's sentences under the window field (2026-10-09).
+           Both rows align at the top, and the button's column takes the
+           button's own width — "Bring <a long name> home" stays inside the
+           card. -->
+      <div class="row" style="margin-top:18px;align-items:flex-start">
+        <div style="min-width:260px">
+          <label class="field" for="card-target">Model to live on</label>
+          <select id="card-target"></select>
+          <p class="help" id="card-target-note" style="min-height:1.2em;margin:6px 0 0"></p>
+        </div>
+        <div style="min-width:260px">
+          <label class="field" for="card-window">Window (tokens)</label>
+          <input type="text" id="card-window" inputmode="numeric" autocomplete="off"
+                 spellcheck="false" aria-describedby="card-window-hint" disabled>
+          <p class="help" id="card-window-hint" style="min-height:1.2em;margin:6px 0 0"></p>
+          <ul class="said refused hidden" id="card-window-refusal" aria-live="polite"></ul>
+          <ul class="said warned hidden" id="card-window-warnings" aria-live="polite"></ul>
+        </div>
+        <div style="min-width:260px">
+          <label class="field" for="card-summarizer">Summarizer</label>
+          <select id="card-summarizer"></select>
+        </div>
+        <div style="flex:0 0 auto;min-width:0;max-width:100%;padding-top:28px">
+          <button class="btn primary" id="btn-home" disabled
+                  style="white-space:normal;max-width:100%">Bring home</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel hidden" id="card-progress">
+      <label class="field">The crossing — one row per step</label>
+      <div id="card-rows"></div>
+      <div class="pause-panel hidden" id="card-pause"></div>
+      <div class="stop-panel hidden" id="card-stop"></div>
+      <div class="home-panel hidden" id="card-home"></div>
+    </div>
+  </section>
+
+  <details class="advanced" id="advanced">
+  <summary>Advanced — the stage-by-stage controls (every step by hand)</summary>
+
+  <nav class="tracker" id="tracker" style="margin-top:20px"></nav>
+
+  <!-- ════ STAGE 0 — STATIONS ════ -->
+  <section id="stage-stations">
+    <div class="section-head"><h2>0 · Stations</h2><div class="ornament"></div></div>
+    <p class="stage-lead">Each being's workspace — holds its export, parsed transcript, identity drafts, and the warm-start. More folders can be added.</p>
+    <div class="card-grid" id="stations-grid"></div>
+    <div class="panel" style="margin-top:20px">
+      <div class="row">
+        <div>
+          <label class="field" for="new-being">New station — being name</label>
+          <input type="text" id="new-being" placeholder="lowercase, digits, hyphens — e.g. gemini"
+                 autocomplete="off" spellcheck="false">
+          <p class="help" id="new-being-hint" style="min-height:1.2em;margin:6px 0 0"></p>
+        </div>
+        <div class="narrow">
+          <button class="btn primary" id="btn-create" disabled>Create station</button>
+        </div>
+      </div>
+      <p class="help">Scaffolds <span class="hash">stations/&lt;being&gt;/</span> with the six folders, the seeded
+      identity files, and the authoring guide.</p>
+    </div>
+  </section>
+
+  <!-- ════ STAGE 1 — SOURCE ════ -->
+  <section id="stage-source" class="hidden">
+    <div class="section-head"><h2>1 · Source</h2><div class="ornament"></div></div>
+    <p class="stage-lead">Upload the chat export (OpenWebUI JSON). Saved to the station unchanged.</p>
+    <div class="panel">
+      <div class="row">
+        <div>
+          <label class="field" for="file-input">OpenWebUI export (.json) — max 256&nbsp;MB</label>
+          <input type="file" id="file-input" accept=".json,application/json"
+                 style="font-size:16.5px;color:var(--ink)">
+        </div>
+        <div class="narrow"><button class="btn primary" id="btn-upload" disabled>Upload to station</button></div>
+      </div>
+      <p class="help" id="detect-note">OpenWebUI Settings → Chats → "Export chats" (the JSON
+      array). The ChatGPT lane is a future adoption — this Threshold brings OpenWebUI
+      exports home.</p>
+    </div>
+    <div class="panel">
+      <label class="field">Source files in this station</label>
+      <div class="table-scroll">
+      <table id="source-table"><thead><tr>
+        <th>file</th><th>size</th><th>sha256</th><th></th>
+      </tr></thead><tbody></tbody></table>
+      </div>
+      <p class="help" id="source-empty">none yet — upload an export above.</p>
+    </div>
+  </section>
+
+  <!-- ════ STAGE 2 — PARSE ════ -->
+  <section id="stage-parse" class="hidden">
+    <div class="section-head"><h2>2 · Parse</h2><div class="ornament"></div></div>
+    <p class="stage-lead">Organizes the chats into one chronological transcript — drops abandoned forks, keeps the conversation that continued.</p>
+    <div class="panel hidden" id="chats-panel">
+      <label class="field">Conversations in <span id="chats-srcname" class="hash"></span></label>
+      <p class="help" style="margin:0 0 12px">Tick the conversations to carry. Titles, counts and dates only — the text itself never crosses this screen.</p>
+      <div class="table-scroll">
+      <table id="chats-table"><thead><tr>
+        <th></th><th>#</th><th>title</th><th>msgs</th><th>branch points</th><th>from</th><th>to</th>
+      </tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="row">
+        <div class="narrow">
+          <label class="field" for="opt-window">Recent window (turns)</label>
+          <input type="number" id="opt-window" min="10" max="50" value="30">
+        </div>
+        <div>
+          <label class="field" for="opt-remainder">Older turns become</label>
+          <select id="opt-remainder">
+            <option value="present-not-in-context">present, not in context (durable history)</option>
+            <option value="archival">history package for the Memory room</option>
+          </select>
+        </div>
+        <div>
+          <label class="field" for="opt-fallback">Fallback model handle</label>
+          <input type="text" id="opt-fallback" value="ollama/mistral-small:24b" spellcheck="false">
+        </div>
+        <div class="narrow">
+          <button class="btn primary" id="btn-parse" disabled>Parse</button>
+        </div>
+      </div>
+      <p class="help">The window is the live tail the being wakes with (10–50; the back-end also
+      enforces the token budget and demotes oversize turns). Unknown model names fall back to the handle above —
+      they are flagged, never silently invented.</p>
+    </div>
+    <div class="panel hidden" id="telemetry-panel">
+      <label class="field">What came through</label>
+      <div class="stats" id="telemetry-stats"></div>
+      <div id="telemetry-warn" style="margin-top:14px"></div>
+      <div id="model-handles" style="margin-top:18px"></div>
+      <div style="margin-top:16px">
+        <table id="perchat-table"><thead><tr>
+          <th>conversation</th><th>turns kept</th><th>branches skipped</th><th>from</th><th>to</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+      <details style="margin-top:14px">
+        <summary class="btn quiet" style="display:inline-block">tool report</summary>
+        <div class="mono-block" id="parse-stdout" style="margin-top:10px"></div>
+      </details>
+    </div>
+    <div class="panel" id="pins-panel">
+      <label class="field">Pinned model handles (durable)</label>
+      <p class="help" style="font-size:16px">Pins are saved with the station and applied on <em>every</em> parse — unlike the
+      per-run fallback handle above. Pin a model id from the parse table, then re-parse to apply.</p>
+      <div id="pins-current"></div>
+    </div>
+  </section>
+
+  <!-- ════ STAGE 3 — IDENTITY ════ -->
+  <section id="stage-identity" class="hidden">
+    <div class="section-head"><h2>3 · Identity</h2><div class="ornament"></div></div>
+    <p class="stage-lead">The being's core blocks — persona and human — ideally written with or by the being. If left empty, fill them in later in the Well-Being Center, or by the being in Hearth.</p>
+    <div class="panel" id="blocks-host"></div>
+    <div class="panel">
+      <label class="field">Authoring notes</label>
+      <p class="help" style="font-size:16.5px">
+        <strong style="color:var(--ink)">persona</strong> — who the being is, in its own first-person voice (2000 ch).&ensp;
+        <strong style="color:var(--ink)">human</strong> — who Grant is to this being (2000 ch).&ensp;
+        <strong style="color:var(--ink)">self_state</strong> — the present-tense compass, seeded with the canonical scaffold (3000 ch).&ensp;
+        <strong style="color:var(--ink)">threads</strong> — the light index of ongoing attention (4000 ch).
+        Limits only warn — your words are never cut.</p>
+    </div>
+  </section>
+
+  <!-- ════ STAGE 4 — PREVIEW ════ -->
+  <section id="stage-preview" class="hidden">
+    <div class="section-head"><h2>4 · Preview</h2><div class="ornament"></div></div>
+    <p class="stage-lead">The actual chats to import — which recent turns wake in active context, which stay in history.</p>
+    <div class="panel"><p class="help" id="preview-summary"></p></div>
+    <div class="panel">
+      <div class="transcript" id="transcript"></div>
+    </div>
+  </section>
+
+  <!-- ════ STAGE 5 — EMIT ════ -->
+  <section id="stage-emit" class="hidden">
+    <div class="section-head"><h2>5 · Emit</h2><div class="ornament"></div></div>
+    <p class="stage-lead">Builds the warm-start file (.af) from the parsed transcript.</p>
+    <div class="panel">
+      <div class="row">
+        <div>
+          <label class="field" for="opt-donor">Donor .af (a FRESH provision's export, in donor/)</label>
+          <select id="opt-donor"></select>
+        </div>
+        <div>
+          <label class="field" for="opt-donor-turns">Donor's own boot turns</label>
+          <select id="opt-donor-turns">
+            <option value="drop" selected>drop — proven default (fresh donor is system-head-only)</option>
+            <option value="after">keep after authored history</option>
+          </select>
+        </div>
+        <div class="narrow">
+          <button class="btn" id="btn-plan">Plan</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel hidden" id="plan-panel">
+      <label class="field">Emit plan</label>
+      <div class="plan-grid" id="plan-grid"></div>
+      <ul class="problems" id="plan-problems"></ul>
+      <ul class="warnings" id="plan-warnings"></ul>
+      <div class="row" style="margin-top:18px">
+        <div>
+          <label class="field" for="confirm-phrase">Type the phrase to confirm</label>
+          <p class="help" style="margin:0 0 6px">type exactly: <span class="hash" id="emit-req"></span></p>
+          <input type="text" id="confirm-phrase" placeholder="" autocomplete="off" spellcheck="false"
+                 style="font-family:var(--mono);font-size:16.5px">
+        </div>
+        <div class="narrow">
+          <button class="btn danger" id="btn-emit" disabled>Emit warm-start</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel hidden" id="emit-result">
+      <label class="field">Emit result</label>
+      <div class="plan-grid" id="emit-grid" style="margin-bottom:14px"></div>
+      <div class="mono-block" id="emit-stdout"></div>
+    </div>
+  </section>
+
+  <!-- ════ STAGE 6 — MOVE-IN (BOX SIDE) ════ -->
+  <section id="stage-movein" class="hidden">
+    <div class="section-head"><h2>6 · Move-in — box side</h2><div class="ornament"></div></div>
+    <p class="stage-lead">Imports the warm-start into the Hearth as a living being — provisions, verifies, takes a restore point.</p>
+    <div class="panel" id="handoff-host"></div>
+  </section>
+
+  </details>
+
+</div>
+
+<!-- GPT-NEW-023: ARIA live region so a screen reader announces toasts, matching
+     the sibling consoles (pattern copied verbatim from orchestra-console.html). -->
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* Threshold console — talks only to /api/transporter (loopback FastAPI).
+   Discipline: corpus text never reaches this page; the only full text shown
+   or edited is the four Steward/being-authored identity drafts. */
+
+const API = "/api/transporter";
+const $ = (id) => document.getElementById(id);
+
+const STAGES = [
+  { id: "stations", label: "0 · Stations" },
+  { id: "source",   label: "1 · Source" },
+  { id: "parse",    label: "2 · Parse" },
+  { id: "identity", label: "3 · Identity" },
+  { id: "preview",  label: "4 · Preview" },
+  { id: "emit",     label: "5 · Emit" },
+  { id: "movein",   label: "6 · Move-in" },
+];
+
+const state = {
+  being: null,
+  status: null,          // last station build_status
+  reports: [],           // last GET /reports rows (newest first) — UI-39
+  sourceFile: null,      // selected source filename
+  provider: null,        // detected/declared provider for sourceFile
+  providerByFile: {},    // filename -> provider (detected client-side)
+  chats: null,           // last chats listing rows
+  chatsChecked: new Set(),
+  lastParse: null,       // last parse report (counts only)
+  handleMap: {},         // station's durable {owui_id: handle} pins
+  plan: null,
+  apiUp: false,
+};
+
+/* ── plumbing ─────────────────────────────────────────────────────────── */
+let toastTimer = null;
+function toast(msg, ok = false) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = ok ? "ok" : "";
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = "none"; }, ok ? 3500 : 7000);
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, Object.assign({
+    headers: { "Content-Type": "application/json" },
+  }, opts));
+  let body = null;
+  try { body = await r.json(); } catch (e) { /* non-JSON */ }
+  if (!r.ok) {
+    const detail = body && (body.detail || body.step && JSON.stringify(body)) || r.statusText;
+    const err = new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+    err.status = r.status; err.body = body;
+    throw err;
+  }
+  return body;
+}
+
+const d10 = (iso) => (iso || "—").slice(0, 10);
+const esc = (s) => String(s == null ? "" : s)
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;");
+
+/* ── tracker / stage switching ────────────────────────────────────────── */
+function stageUnlocked(id) {
+  if (id === "stations") return true;
+  if (!state.being || !state.status) return false;
+  const st = state.status;
+  switch (id) {
+    case "source":   return true;
+    case "parse":    return st.folders.source.length > 0;
+    case "identity": return true;
+    case "preview":  return !!(st.intermediate && st.intermediate.present);
+    case "emit":     return !!(st.intermediate && st.intermediate.valid);
+    case "movein":   return !!st.warmstart_present;
+  }
+  return false;
+}
+
+function stageDone(id) {
+  const st = state.status;
+  if (!st) return false;
+  switch (id) {
+    case "stations": return !!state.being;
+    case "source":   return st.folders.source.length > 0;
+    case "parse":    return !!(st.intermediate && st.intermediate.valid);
+    // Honest "done": the two Charter-central blocks deliberately authored
+    // (empty-is-a-choice never BLOCKS — this is display truth, not a gate).
+    case "identity": return ["persona", "human"].every(l =>
+        st.blocks[l] && st.blocks[l].state === "authored")
+      && Object.values(st.blocks).every(b => b.state !== "OVER LIMIT");
+    case "preview":  return !!(st.intermediate && st.intermediate.valid);
+    case "emit":     return !!st.warmstart_present;
+    // UI-39: a completed move-in is derivable from the durable reports.
+    case "movein":   return !!(state.reports || []).find(r =>
+        r.name.startsWith("movein-") && r.data && r.data.verdict === "pass");
+  }
+  return false;
+}
+
+let activeStage = "stations";
+function renderTracker() {
+  const host = $("tracker");
+  host.innerHTML = "";
+  for (const s of STAGES) {
+    const el = document.createElement("div");
+    const unlocked = stageUnlocked(s.id);
+    el.className = "step"
+      + (s.id === activeStage ? " active" : "")
+      + (stageDone(s.id) && s.id !== activeStage ? " done" : "")
+      + (!unlocked ? " locked" : "");
+    el.textContent = s.label;
+    if (unlocked) el.onclick = () => showStage(s.id);
+    host.appendChild(el);
+  }
+}
+
+function showStage(id) {
+  if (!stageUnlocked(id)) return;
+  activeStage = id;
+  for (const s of STAGES) {
+    $("stage-" + s.id).classList.toggle("hidden", s.id !== id);
+  }
+  renderTracker();
+  if (id === "stations") loadStations();
+  if (id === "source")   renderSource();
+  if (id === "parse")    loadHandleMap();
+  if (id === "identity") loadBlocks();
+  if (id === "preview")  renderPreview();
+  if (id === "emit")     renderEmitControls();
+  if (id === "movein")   renderHandoff();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ── station state ────────────────────────────────────────────────────── */
+async function refreshStatus() {
+  if (!state.being) return null;
+  // HR-003: capture the station this refresh belongs to — a stale completion
+  // must never write another station's status/reports (stageUnlocked gates
+  // key off state.status) or relabel the indicator.
+  const being = state.being;
+  const status = await api(`/stations/${being}`);
+  if (state.being !== being) return null;   // station changed mid-fetch — drop
+  state.status = status;
+  try {   // UI-39: the durable reports are part of "where am I"
+    const reports = (await api(`/stations/${being}/reports`)).reports || [];
+    if (state.being !== being) return null;
+    state.reports = reports;
+  } catch (e) {
+    if (state.being !== being) return null;
+    state.reports = null;
+  }
+  $("station-indicator").textContent = `station: ${being}`;
+  renderTracker();
+  return state.status;
+}
+
+/* ── Stage 0 — stations ───────────────────────────────────────────────── */
+async function loadStations() {
+  let data;
+  try {
+    data = await api("/stations");
+    state.apiUp = true;
+    $("api-pulse").classList.remove("down");
+    $("api-state").textContent = "threshold api up";
+  } catch (e) {
+    state.apiUp = false;
+    $("api-pulse").classList.add("down");
+    $("api-state").textContent = "api unreachable";
+    toast("Threshold API unreachable — is the Hearth server running with the transporter router mounted? " + e.message);
+    return;
+  }
+  const grid = $("stations-grid");
+  grid.innerHTML = "";
+  if (!data.stations.length) {
+    grid.innerHTML = `<div class="card"><div class="card-title">No stations yet</div>
+      <p class="help" style="font-size:16.5px">Create the first one below — one per being.</p></div>`;
+  }
+  for (const s of data.stations) {
+    const card = document.createElement("div");
+    card.className = "card linked" + (s.being === state.being ? " selected" : "");
+    const it = s.intermediate || {};
+    card.innerHTML = `
+      <div class="card-title">${esc(s.being)}</div>
+      <div class="chips">
+        <span class="chip ${s.source_files ? "good" : ""}">${s.source_files} source file${s.source_files === 1 ? "" : "s"}</span>
+        <span class="chip ${it.valid ? "good" : it.present ? "bad" : ""}">${it.valid ? `parsed · ${it.turns} turns` : it.present ? "intermediate invalid" : "not parsed"}</span>
+        <span class="chip ${s.donor_present ? "good" : ""}">${s.donor_present ? "donor ready" : "no donor"}</span>
+        <span class="chip ${s.warmstart_present ? "warm" : ""}">${s.warmstart_present ? "warm-start emitted" : "not emitted"}</span>
+      </div>`;
+    card.onclick = async () => {
+      if (!selectCardStation(s.being)) return;
+      const seq = cardSaved.seq;
+      state.sourceFile = null; state.provider = null;
+      state.chats = null; state.lastParse = null; state.plan = null;
+      await refreshStatus();
+      if (!cardSelectionCurrent(s.being, seq)) return;
+      await adoptCardStation(s.being, seq);
+      if (!cardSelectionCurrent(s.being, seq)) return;
+      showStage("source");
+    };
+    grid.appendChild(card);
+  }
+}
+
+// Mirrors the server's BEING_RE so a bad name disables Create with an inline
+// hint instead of failing only on submit (B-8 remainder).
+const BEING_NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+$("new-being").oninput = () => {
+  const v = $("new-being").value.trim();
+  const ok = BEING_NAME_RE.test(v);
+  $("btn-create").disabled = !ok;
+  $("new-being-hint").textContent = (v && !ok)
+    ? "lowercase letters, digits, hyphens; up to 40 characters" : "";
+};
+
+$("btn-create").onclick = async () => {
+  if (card.running) return;
+  const name = $("new-being").value.trim();
+  if (!name) { toast("Give the station a being name first."); return; }
+  try {
+    const r = await api("/stations/create", { method: "POST", body: JSON.stringify({ being: name }) });
+    toast(`Station created for ${name}.`, true);
+    if (!selectCardStation(name)) return;
+    state.status = r.status;
+    $("new-being").value = "";
+    $("station-indicator").textContent = `station: ${name}`;
+    renderTracker();
+    showStage("source");
+  } catch (e) { toast("Create failed: " + e.message); }
+};
+
+/* ── Stage 1 — source ─────────────────────────────────────────────────── */
+let pendingFile = null;
+
+$("file-input").onchange = () => {
+  pendingFile = $("file-input").files[0] || null;
+  $("btn-upload").disabled = !pendingFile;
+  if (pendingFile) {
+    detectProvider(pendingFile).then(p => {
+      $("detect-note").innerHTML = p === "openwebui"
+        ? `Detected shape: <span class="hash">openwebui</span> — upload to add it to the station.`
+        : p === "chatgpt"
+        ? `This looks like a <span class="hash">ChatGPT</span> export — the Threshold currently brings OpenWebUI exports home (the ChatGPT lane is a future adoption).`
+        : `Could not recognize the shape — it should be an OpenWebUI "Export chats" JSON.`;
+    });
+  }
+};
+
+async function detectProvider(file) {
+  try {
+    const text = await file.slice(0, 4 * 1024 * 1024).text();
+    // Cheap structural sniff on the head of the file.
+    if (/"mapping"\s*:/.test(text) && /"current_node"\s*:/.test(text)) return "chatgpt";
+    if (/"chat"\s*:/.test(text) && (/"history"\s*:/.test(text) || /"messages"\s*:/.test(text))) return "openwebui";
+    // Full parse fallback for small files.
+    if (file.size < 64 * 1024 * 1024) {
+      const all = JSON.parse(await file.text());
+      const first = Array.isArray(all) ? all[0] : all;
+      if (first && first.mapping) return "chatgpt";
+      if (first && first.chat) return "openwebui";
+    }
+  } catch (e) { /* fall through */ }
+  return null;
+}
+
+$("btn-upload").onclick = async () => {
+  if (!pendingFile || !state.being) return;
+  // Disable FIRST (B-8): detectProvider awaits a file read — a double-click
+  // during that read used to fire the upload twice. The guard above stays
+  // first so an empty click can never wedge the button disabled.
+  $("btn-upload").disabled = true;
+  const provider = await detectProvider(pendingFile);
+  try {
+    const buf = await pendingFile.arrayBuffer();
+    let binary = "";
+    const bytes = new Uint8Array(buf);
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    const b64 = btoa(binary);
+    const r = await api(`/stations/${state.being}/source`, {
+      method: "POST",
+      body: JSON.stringify({ filename: pendingFile.name, content_b64: b64 }),
+    });
+    if (provider) state.providerByFile[r.filename] = provider;
+    toast(`Uploaded ${r.filename} (${r.bytes.toLocaleString()} bytes).`, true);
+    $("file-input").value = ""; pendingFile = null;
+    await refreshStatus();
+    renderSource();
+  } catch (e) { toast("Upload failed: " + e.message); }
+  // Sensible end state on every path: re-enabled after a failure (the file is
+  // still selected), disabled after a success (the file input was cleared).
+  $("btn-upload").disabled = !pendingFile;
+};
+
+function renderSource() {
+  const rows = (state.status && state.status.folders.source) || [];
+  const tb = $("source-table").querySelector("tbody");
+  tb.innerHTML = "";
+  $("source-empty").classList.toggle("hidden", rows.length > 0);
+  for (const f of rows) {
+    const tr = document.createElement("tr");
+    const prov = state.providerByFile[f.name] || "detect on open";
+    tr.innerHTML = `
+      <td class="mono">${esc(f.name)}</td>
+      <td class="mono">${f.bytes.toLocaleString()} B</td>
+      <td class="mono">${f.sha256.slice(0, 16)}…</td>
+      <td><button class="btn quiet">open · ${esc(prov)}</button></td>`;
+    tr.querySelector("button").onclick = () => openSource(f.name);
+    tb.appendChild(tr);
+  }
+}
+
+async function openSource(name) {
+  // UI-35: the router registers ONLY the OpenWebUI lane (the ChatGPT lane is
+  // a future deliberate adoption) — say so honestly, never dead-end, and
+  // report the OWUI lister's REAL error instead of swallowing it.
+  if (state.providerByFile[name] === "chatgpt") {
+    toast("This file looks like a ChatGPT export — the Threshold currently "
+      + "brings OpenWebUI exports home; the ChatGPT lane is a future "
+      + "adoption.");
+    return;
+  }
+  const being = state.being;   // HR-003: this listing belongs to THIS station
+  let provider = "openwebui";
+  let data = null;
+  try {
+    data = await api(`/stations/${being}/chats`, {
+      method: "POST",
+      body: JSON.stringify({ source_file: name, provider }),
+    });
+  } catch (e) {
+    if (state.being !== being) return;   // station changed mid-fetch — drop
+    toast("Could not list conversations: " + e.message); return;
+  }
+  // HR-003: station changed mid-fetch — never adopt another station's file /
+  // chat selection (btn-parse would parse it against the CURRENT station).
+  if (state.being !== being) return;
+  if (data.chats.length && data.chats.every(c => c.messages === 0)) {
+    toast("Every conversation reads as zero messages under the OpenWebUI "
+      + "parser — is this really an OpenWebUI chats export?");
+    return;
+  }
+  state.sourceFile = name;
+  state.provider = provider;
+  state.providerByFile[name] = provider;
+  state.chats = data.chats;
+  state.chatsChecked = new Set(data.chats.map(c => c.index));
+  picksFor = being;
+  $("chats-panel").classList.remove("hidden");
+  $("chats-srcname").textContent = `${name} · ${provider}`;
+  const tb = $("chats-table").querySelector("tbody");
+  tb.innerHTML = "";
+  for (const c of data.chats) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="checkbox" checked style="width:20px;height:20px"></td>
+      <td class="mono">${c.index}</td>
+      <td>${esc(c.title)}</td>
+      <td class="mono">${c.messages}</td>
+      <td class="mono">${c.branch_points}</td>
+      <td class="mono">${d10(c.first_ts)}</td>
+      <td class="mono">${d10(c.last_ts)}</td>`;
+    tr.querySelector("input").onchange = (ev) => {
+      if (ev.target.checked) state.chatsChecked.add(c.index);
+      else state.chatsChecked.delete(c.index);
+      $("btn-parse").disabled = state.chatsChecked.size === 0;
+    };
+    tb.appendChild(tr);
+  }
+  $("btn-parse").disabled = false;
+  renderTracker();
+  toast(`${data.chats.length} conversation(s) listed — choose, then Parse.`, true);
+  showStage("parse");
+}
+
+/* ── Stage 2 — parse ──────────────────────────────────────────────────── */
+$("btn-parse").onclick = async () => {
+  if (!state.sourceFile || !state.provider) {
+    toast("Open a source file in stage 1 first."); return;
+  }
+  const allChecked = state.chats && state.chatsChecked.size === state.chats.length;
+  // R2-015 class: validate the raw string — parseInt let a typed "1.5" become
+  // window 1; a non-integer now falls back to the 30 default instead.
+  const winRaw = Number($("opt-window").value);
+  const body = {
+    source_file: state.sourceFile,
+    provider: state.provider,
+    window: (Number.isInteger(winRaw) && winRaw > 0) ? winRaw : 30,
+    remainder: $("opt-remainder").value,
+    fallback_handle: $("opt-fallback").value.trim() || null,
+    chats: allChecked ? null : Array.from(state.chatsChecked).sort((a, b) => a - b).join(","),
+  };
+  $("btn-parse").disabled = true;
+  try {
+    const rep = await api(`/stations/${state.being}/parse`, {
+      method: "POST", body: JSON.stringify(body),
+    });
+    state.lastParse = rep;
+    renderTelemetry(rep);
+    await refreshStatus();
+    toast(`Parsed: ${rep.kept} turns kept.`, true);
+  } catch (e) { toast("Parse failed: " + e.message); }
+  $("btn-parse").disabled = false;
+};
+
+function statTile(v, k, cls = "") {
+  return `<div class="stat ${cls}"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+}
+
+function renderTelemetry(rep) {
+  $("telemetry-panel").classList.remove("hidden");
+  const drops = (rep.dropped_role || 0) + (rep.dropped_empty || 0)
+    + (rep.dropped_no_ts || 0) + (rep.dropped_hidden || 0)
+    + (rep.dropped_malformed || 0);
+  let html = "";
+  html += statTile(rep.kept, "turns kept", "good");
+  html += statTile(rep.branches_skipped, "branches skipped",
+                   rep.branches_skipped ? "warm" : "");
+  html += statTile(drops, "turns dropped", drops ? "warm" : "");
+  // A turn whose text lived only in OWUI's structured output[] is RECOVERED,
+  // not dropped — it sits beside the drop tile so the two never blur.
+  if ("recovered_from_output" in rep)
+    html += statTile(rep.recovered_from_output, "recovered from output",
+                     rep.recovered_from_output ? "good" : "");
+  html += statTile(`${d10(rep.first_turn_ts)} → ${d10(rep.last_turn_ts)}`
+    .replace(/-/g, "\u2011"), "date range");
+  html += statTile(rep.oversize_turns || 0, "oversize turns",
+                   rep.oversize_turns ? "warm" : "");
+  if ("attachments_dropped" in rep)
+    html += statTile(rep.attachments_dropped, "attachments dropped");
+  if ("edited_in_place" in rep)
+    html += statTile(rep.edited_in_place, "edited in place");
+  if ("multimodal_parts_dropped" in rep)
+    html += statTile(rep.multimodal_parts_dropped, "image parts dropped");
+  $("telemetry-stats").innerHTML = html;
+
+  const warn = [];
+  const unknowns = rep.unknown_model_prefixes || rep.unknown_model_slugs || [];
+  if (unknowns.length)
+    warn.push(`<span class="badge amber">unknown models → fallback: ${esc(unknowns.join(", "))}</span>`);
+  if (rep.fallback_turn_count)
+    warn.push(`<span class="badge amber">${rep.fallback_turn_count} turn(s) on the fallback handle — pin below</span>`);
+  if (rep.dropped_by_content_type && Object.keys(rep.dropped_by_content_type).length)
+    warn.push(`<span class="badge">dropped by type: ${esc(
+      Object.entries(rep.dropped_by_content_type).map(([k, v]) => `${k}×${v}`).join(" · "))}</span>`);
+  if (rep.turns_with_error_flag)
+    warn.push(`<span class="badge amber">${rep.turns_with_error_flag} turn(s) carried an error flag</span>`);
+  if (rep.flat_list_chats)
+    warn.push(`<span class="badge">${rep.flat_list_chats} chat(s) had no tree — flat list used</span>`);
+  $("telemetry-warn").innerHTML = warn.join(" ");
+
+  const tb = $("perchat-table").querySelector("tbody");
+  tb.innerHTML = "";
+  for (const c of rep.per_chat || []) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${esc(c.title)}</td><td class="mono">${c.turns_kept}</td>
+      <td class="mono">${c.branches_skipped}</td>
+      <td class="mono">${d10(c.first_ts)}</td><td class="mono">${d10(c.last_ts)}</td>`;
+    tb.appendChild(tr);
+  }
+  $("parse-stdout").textContent = rep.stdout || "";
+  renderModelHandles(rep.model_handles, rep.fallback_turn_count);
+}
+
+/* ── Stage 2 — model-handle pins (durable; block-draft light-save) ─────── */
+async function loadHandleMap() {
+  if (!state.being) return;
+  const being = state.being;   // HR-003: bind this load to THIS station
+  try {
+    const data = await api(`/stations/${being}/handle-map`);
+    if (state.being !== being) return;   // station changed mid-fetch — drop
+    state.handleMap = data.handle_map || {};
+  } catch (e) {
+    if (state.being !== being) return;   // station changed mid-fetch — drop
+    state.handleMap = {};   // non-fatal for the current station
+  }
+  renderPinned();
+  if (state.lastParse) renderModelHandles(
+    state.lastParse.model_handles, state.lastParse.fallback_turn_count);
+}
+
+function renderPinned() {
+  const host = $("pins-current");
+  if (!host) return;
+  const being = state.being;   // HR-003: bind each remove to this station
+  const pins = state.handleMap || {};
+  const ids = Object.keys(pins).sort();
+  if (!ids.length) {
+    host.innerHTML = `<p class="help" style="font-size:16px;margin:0">No pins yet — pin a model id from the parse table below.</p>`;
+    return;
+  }
+  const rows = ids.map((id) => `<tr>
+      <td class="mono">${esc(id)}</td>
+      <td class="mono">${esc(pins[id])}</td>
+      <td style="text-align:right"><button class="btn quiet" data-rm="${esc(id)}">remove</button></td>
+    </tr>`).join("");
+  host.innerHTML = `<table><thead><tr>
+      <th>OWUI model id (pinned)</th><th>→ handle</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+  host.querySelectorAll("button[data-rm]").forEach((b) => {
+    b.onclick = () => removePin(b.getAttribute("data-rm"), being);
+  });
+}
+
+function renderModelHandles(rows, fbCount) {
+  const host = $("model-handles");
+  if (!host) return;
+  const being = state.being;   // HR-003: bind each pin to this station
+  rows = (rows || []).slice().sort((a, b) =>
+    (Number(b.fell_back) - Number(a.fell_back)) || a.raw_id.localeCompare(b.raw_id));
+  if (!rows.length) { host.innerHTML = ""; return; }
+  const pins = state.handleMap || {};
+  const body = rows.map((r, i) => {
+    const flag = r.fell_back
+      ? `<span class="badge amber">fell back</span>`
+      : `<span class="badge moss">resolved</span>`;
+    const mark = pins[r.raw_id]
+      ? ` <span class="mono" style="color:var(--teal)" title="durable pin">📌 ${esc(pins[r.raw_id])}</span>` : "";
+    const val = esc(pins[r.raw_id] || r.resolved_handle);
+    return `<tr>
+      <td class="mono">${esc(r.raw_id)}</td>
+      <td class="mono">${esc(r.resolved_handle)}${mark}</td>
+      <td class="mono" style="text-align:right">${r.turns}</td>
+      <td>${flag}</td>
+      <td><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="pin-in-${i}" value="${val}" spellcheck="false"
+               style="width:auto;flex:1;min-width:200px;font-family:var(--mono);font-size:15px">
+        <button class="btn" id="pin-btn-${i}">Pin</button></div>
+        <div class="help" id="pin-err-${i}" style="color:var(--rust);margin:4px 0 0"></div></td>
+    </tr>`;
+  }).join("");
+  host.innerHTML = `
+    <label class="field">Model handles in this parse — ${fbCount || 0} turn(s) used the fallback</label>
+    <p class="help" style="font-size:16px;margin:0 0 8px">Pin any id (even a resolved one) to override its handle on the next parse. Pins are durable; the fallback handle above is per-run.</p>
+    <table><thead><tr>
+      <th>OWUI model id</th><th>resolved handle</th><th style="text-align:right">turns</th><th></th><th>pin override</th>
+    </tr></thead><tbody>${body}</tbody></table>
+    <button class="btn" id="btn-reparse" style="margin-top:12px">Re-parse to apply pins</button>`;
+  rows.forEach((r, i) => {
+    $(`pin-btn-${i}`).onclick = () =>
+      savePin(r.raw_id, $(`pin-in-${i}`).value.trim(), $(`pin-err-${i}`), being);
+  });
+  $("btn-reparse").onclick = () => $("btn-parse").click();
+}
+
+async function savePin(owui_id, handle, errEl, being) {
+  // HR-003: the pin belongs to the station whose table was rendered. Refuse a
+  // click on a stale table after a station switch (fail closed), and target the
+  // captured station — never live state.being.
+  if (state.being !== being) {
+    toast(`Station changed — this pin belongs to ${being}. `
+      + `Reopen this station's parse stage before pinning.`);
+    return;
+  }
+  if (errEl) errEl.textContent = "";
+  try {
+    const r = await api(`/stations/${being}/handle-map`, {
+      method: "PUT", body: JSON.stringify({ owui_id, handle }),
+    });
+    if (state.being !== being) return;   // station changed mid-save — drop
+    state.handleMap = r.handle_map || {};
+    renderPinned();
+    if (state.lastParse) renderModelHandles(
+      state.lastParse.model_handles, state.lastParse.fallback_turn_count);
+    const rb = $("btn-reparse"); if (rb) rb.classList.add("primary");
+    toast(`Pinned ${owui_id} → ${handle}. Re-parse to apply.`, true);
+  } catch (e) {
+    if (errEl) errEl.textContent = e.message;   // inline validation error
+    else toast("Pin failed: " + e.message);
+  }
+}
+
+async function removePin(owui_id, being) {
+  // HR-003: same capture — refuse a remove on a stale table, target the
+  // captured station.
+  if (state.being !== being) {
+    toast(`Station changed — this pin belongs to ${being}. `
+      + `Reopen this station's parse stage before removing.`);
+    return;
+  }
+  try {
+    const r = await api(
+      `/stations/${being}/handle-map/${encodeURIComponent(owui_id)}`,
+      { method: "DELETE" });
+    if (state.being !== being) return;   // station changed mid-delete — drop
+    state.handleMap = r.handle_map || {};
+    renderPinned();
+    if (state.lastParse) renderModelHandles(
+      state.lastParse.model_handles, state.lastParse.fallback_turn_count);
+    const rb = $("btn-reparse"); if (rb) rb.classList.add("primary");
+    toast(`Removed pin for ${owui_id}. Re-parse to apply.`, true);
+  } catch (e) { toast("Remove failed: " + e.message); }
+}
+
+/* ── Stage 3 — identity ───────────────────────────────────────────────── */
+const BLOCK_ORDER = ["persona", "human", "self_state", "threads"];
+async function loadBlocks() {
+  // HR-003: the drafts AND their Save closures bind to THIS station — a
+  // station switch mid-load must drop the render, and a Save clicked on a
+  // stale render must refuse (identity-block writes fail closed).
+  const being = state.being;
+  let data;
+  try { data = await api(`/stations/${being}/blocks`); }
+  catch (e) {
+    if (state.being !== being) return;   // station changed mid-fetch — drop
+    toast("Could not load drafts: " + e.message); return;
+  }
+  if (state.being !== being) return;   // station changed mid-fetch — drop
+  const host = $("blocks-host");
+  host.innerHTML = "";
+  for (const label of BLOCK_ORDER) {
+    const b = data.blocks[label];
+    const wrap = document.createElement("div");
+    wrap.className = "block-editor";
+    wrap.innerHTML = `
+      <div class="block-head">
+        <span class="block-name">${label}</span>
+        <span class="charcount" id="cc-${label}">${b.chars} / ${b.limit} ch</span>
+        <span class="block-state" id="bs-${label}"></span>
+        <span style="flex:1"></span>
+        <button class="btn" id="save-${label}">Save ${label}</button>
+      </div>
+      <textarea id="ta-${label}" spellcheck="true"></textarea>`;
+    host.appendChild(wrap);
+    const ta = $(`ta-${label}`);
+    ta.value = b.text;
+    const update = () => {
+      const n = ta.value.length;
+      const cc = $(`cc-${label}`);
+      cc.textContent = `${n} / ${b.limit} ch`;
+      cc.classList.toggle("over", n > b.limit);
+      const bs = $(`bs-${label}`);
+      const stateTxt = !ta.value.trim() ? "empty → donor placeholder"
+        : n > b.limit ? "over limit" : "authored";
+      bs.textContent = stateTxt;
+      bs.className = "block-state" + (stateTxt === "authored" ? " authored"
+        : stateTxt === "over limit" ? " over" : "");
+    };
+    ta.oninput = update;
+    update();
+    $(`save-${label}`).onclick = async () => {
+      if (state.being !== being) {   // HR-003: fail closed — a stale draft never crosses stations
+        toast(`Station changed — this ${label} draft belongs to ${being}. `
+          + `Reopen stage 3 for the current station before saving.`);
+        return;
+      }
+      try {
+        const r = await api(`/stations/${being}/blocks/${label}`, {
+          method: "PUT", body: JSON.stringify({ text: ta.value }),
+        });
+        toast(r.warning ? `${label} saved — ${r.warning}` : `${label} saved.`, !r.warning);
+        await refreshStatus();
+      } catch (e) { toast(`Save ${label} failed: ` + e.message); }
+    };
+  }
+}
+
+/* ── Stage 4 — preview ────────────────────────────────────────────────── */
+async function renderPreview() {
+  const being = state.being;   // HR-003: never render another station's transcript
+  const host = $("transcript");
+  const sum = $("preview-summary");
+  host.innerHTML = "";
+  sum.textContent = "Loading the transcript…";
+  let data;
+  try {
+    data = await api(`/stations/${being}/turns`);
+  } catch (e) {
+    if (state.being !== being) return;   // station changed mid-fetch — drop
+    sum.textContent = (e.status === 404)
+      ? "No transcript yet — parse the source first (stage 2)."
+      : "Could not load the transcript: " + e.message;
+    return;
+  }
+  if (state.being !== being) return;   // station changed mid-fetch — drop
+  const turns = data.turns || [];
+  const recent = (data.window_policy && data.window_policy.recent_in_context) || 0;
+  const inCtx = Math.min(recent, turns.length);
+  const history = turns.length - inCtx;        // older turns, above the divider
+  const range = turns.length
+    ? `${d10(turns[0].ts)} → ${d10(turns[turns.length - 1].ts)}` : "—";
+  const bold = (n) => `<strong style="color:var(--ink)">${n}</strong>`;
+  sum.innerHTML = `${bold(turns.length)} turns · ${esc(range)} · ` + (history > 0
+    ? `the most recent ${bold(inCtx)} wake in active context, the earlier ${bold(history)} stay in history`
+    : `all wake in active context (window ${esc(String(recent))})`);
+
+  let html = "";
+  turns.forEach((t, i) => {
+    if (history > 0 && i === history) {
+      html += `<div class="tier-divider">wakes in active context<span class="tier-tag">last ${inCtx}</span></div>`;
+    }
+    const who = t.role === "assistant" ? "assistant" : "user";
+    const model = (who === "assistant" && t.source_model) ? ` · ${esc(t.source_model)}` : "";
+    const histClass = (history > 0 && i < history) ? " in-history" : "";
+    const when = esc((t.ts || "").replace("T", " ").slice(0, 16));
+    html += `
+      <div class="turn ${who}${histClass}">
+        <div class="who">${who}</div>
+        <div class="body">${esc(t.text)}</div>
+        <div class="meta">${when}${model}</div>
+      </div>`;
+  });
+  host.innerHTML = html || `<p class="help">No turns in the transcript.</p>`;
+}
+
+/* ── Stage 5 — emit ───────────────────────────────────────────────────── */
+function renderEmitControls() {
+  const donors = ((state.status && state.status.folders.donor) || [])
+    .filter(f => f.name.endsWith(".af"));
+  const sel = $("opt-donor");
+  sel.innerHTML = donors.length
+    ? donors.map(f => `<option value="${esc(f.name)}">${esc(f.name)} · sha ${f.sha256.slice(0, 12)}…</option>`).join("")
+    : `<option value="">— no .af in donor/ yet —</option>`;
+  $("plan-panel").classList.add("hidden");
+  $("emit-result").classList.add("hidden");
+}
+
+$("btn-plan").onclick = async () => {
+  try {
+    const body = {
+      donor_file: $("opt-donor").value || null,
+      donor_turns: $("opt-donor-turns").value,
+    };
+    const plan = await api(`/stations/${state.being}/emit/plan`, {
+      method: "POST", body: JSON.stringify(body),
+    });
+    state.plan = plan;
+    $("plan-panel").classList.remove("hidden");
+    $("plan-grid").innerHTML = `
+      <div class="k">ready</div><div class="v">${plan.ready
+        ? `<span style="color:var(--moss)">yes</span>`
+        : `<span style="color:var(--rust)">no</span>`}</div>
+      <div class="k">donor</div><div class="v">${esc(plan.donor_file || "—")}${plan.donor_sha256 ? ` · sha ${plan.donor_sha256.slice(0, 16)}…` : ""}</div>
+      <div class="k">donor turns</div><div class="v">${esc(plan.donor_turns)}</div>
+      <div class="k">turns / window</div><div class="v">${plan.intermediate.turns ?? "—"} turns · window ${plan.intermediate.window ?? "—"} · ${esc(plan.intermediate.remainder || "—")}</div>
+      <div class="k">blocks</div><div class="v">${esc(Object.entries(plan.blocks).map(([k, v]) => `${k}: ${v}`).join(" · "))}</div>
+      <div class="k">target model</div><div class="v">${esc(plan.target_model || "local default (32K window)")}</div>
+      <div class="k">live-tail budget</div><div class="v">${plan.live_budget_tokens ? plan.live_budget_tokens.toLocaleString() + " tokens" : "donor window ÷ 2"} · ${esc(plan.live_budget_basis || "")}</div>
+      <div class="k">will write</div><div class="v"><span class="hash">out/${esc(plan.out_file)}</span> (+ history package when the archival tier applies)</div>
+      <div class="k">engine</div><div class="v">backend_af.py · sha ${plan.backend_sha256.slice(0, 16)}… (proven build, run as-is)</div>`;
+    const probs = $("plan-problems");
+    probs.innerHTML = (plan.problems || []).map(p => `<li>${esc(p)}</li>`).join("");
+    $("plan-warnings").innerHTML =
+      (plan.warnings || []).map(w => `<li>${esc(w)}</li>`).join("");
+    $("confirm-phrase").value = "";
+    $("confirm-phrase").placeholder = plan.confirm_phrase_required;
+    $("emit-req").textContent = plan.confirm_phrase_required;   // UI-40
+    $("btn-emit").disabled = true;
+  } catch (e) { toast("Plan failed: " + e.message); }
+};
+
+$("confirm-phrase").oninput = () => {
+  $("btn-emit").disabled = !(state.plan && state.plan.ready &&
+    $("confirm-phrase").value === state.plan.confirm_phrase_required);
+};
+
+$("btn-emit").onclick = async () => {
+  if (!state.plan) return;
+  $("btn-emit").disabled = true;
+  try {
+    const body = {
+      donor_file: state.plan.donor_file,
+      donor_turns: state.plan.donor_turns,
+      confirm_phrase: $("confirm-phrase").value,
+    };
+    const r = await api(`/stations/${state.being}/emit/apply`, {
+      method: "POST", body: JSON.stringify(body),
+    });
+    $("emit-result").classList.remove("hidden");
+    $("emit-grid").innerHTML = `
+      <div class="k">warm-start</div><div class="v"><span class="hash">out/${esc(r.out_file)}</span></div>
+      <div class="k">sha256</div><div class="v hash">${r.out_sha256}</div>
+      <div class="k">shaped for</div><div class="v">${esc(r.target_model || "local default (32K window)")}${r.live_budget_tokens ? ` · live-tail budget ${r.live_budget_tokens.toLocaleString()} tokens` : ""}</div>
+      ${r.history_package ? `<div class="k">history package</div><div class="v"><span class="hash">out/${esc(r.history_package.name)}</span> · sha ${r.history_package.sha256.slice(0, 16)}…</div>` : ""}
+      <div class="k">report</div><div class="v"><span class="hash">reports/${esc(r.report_file)}</span></div>`;
+    $("emit-stdout").textContent = r.backend_report || "";
+    await refreshStatus();
+    toast("Warm-start emitted. Next: the box-side crossing (stage 6).", true);
+  } catch (e) {
+    toast("Emit failed: " + e.message);
+    // Re-arm without forcing a phrase edit (the phrase still matches).
+    $("btn-emit").disabled = !(state.plan && state.plan.ready &&
+      $("confirm-phrase").value === state.plan.confirm_phrase_required);
+  }
+};
+
+/* ── Stage 6 — move-in handoff ────────────────────────────────────────── */
+/* Steps a and d are GATED (UI-06): their endpoints require a typed phrase,
+   so they follow the emit stage's proven plan → typed-phrase → apply shape.
+   Steps b and c are one-click. All four disable while a request is in
+   flight (UI-37). */
+const HANDOFF_STEPS = [
+  { key: "donor/provision", n: "a", title: "Provision the donor",
+    body: "A fresh provision supplies the tools, configuration and block scaffolding the warm-start is built on.",
+    note: "Re-provisioning means re-emitting, so the warm-start matches.",
+    plan: "donor/provision/plan", applyLabel: "Provision donor" },
+  { key: "trust-check", n: "b", title: "Trust-check the warm-start",
+    body: "Import a throwaway copy, run one smoke turn, delete it. A green verdict means the file is sound on the live runtime.",
+    note: "" },
+  { key: "rehearse", n: "c", title: "Rehearse and verify",
+    body: "Import as a disposable and run the verify table — every turn present, in order, correct roles, back-dated, the live tail exactly as the warm-start file shaped it — then tear the rehearsal down to nothing.",
+    note: "" },
+  { key: "movein/apply", n: "d", title: "The arrival — Grant-led",
+    body: "Bracket any prior state, import as the being, register and verify, equip the floor, take the first restore point, and open the home.",
+    note: "Deliberate and human-led — never automatic.",
+    plan: "movein/plan", applyLabel: "Move in", danger: true },
+];
+
+/* One legible line per box result (PLAN_04 step 7): verdict + its reason,
+   the restore point's written/NOT-written state + reason enum/ref token,
+   checks and smoke booleans, and the report filename. Counts/verdicts only —
+   the payloads carry no content or IDs by construction. */
+function describeBoxResult(r) {
+  const bits = [];
+  if (r.verdict) bits.push("verdict: " + r.verdict +
+    (r.verdict_reason ? " (" + r.verdict_reason + ")" : ""));
+  if (r.restore_point) {
+    bits.push("restore point: " + (r.restore_point.written
+      ? "written"
+      : "NOT written" + (r.restore_point.reason
+          ? " — " + r.restore_point.reason : "")));
+  }
+  if (typeof r.all_pass === "boolean")
+    bits.push("checks: " + (r.all_pass ? "all pass" : "FAILED"));
+  if (typeof r.smoke_ok === "boolean")
+    bits.push("smoke: " + (r.smoke_ok ? "pass" : "fail"));
+  if (typeof r.torn_down_0_0 === "boolean")
+    bits.push("torn down: " + (r.torn_down_0_0 ? "yes" : "NO"));
+  if (typeof r.agent_absent === "boolean")
+    bits.push("agent gone: " + (r.agent_absent ? "yes" : "NO"));
+  // Donor-provision + trust-check payload keys (were silently hidden).
+  if (r.donor_file) bits.push("donor: " + r.donor_file
+    + (r.donor_sha256 ? " · sha " + r.donor_sha256.slice(0, 12) + "…" : ""));
+  if (r.previous_donor_kept_as)
+    bits.push("the earlier donor was kept as " + r.previous_donor_kept_as);
+  if (typeof r.torn_down === "boolean")
+    bits.push("donor probe torn down: " + (r.torn_down ? "yes" : "NO"));
+  if (typeof r.deleted === "boolean")
+    bits.push("throwaway copy deleted: " + (r.deleted ? "yes" : "NO"));
+  // Target-model wave: the arrival's model story, in one honest clause.
+  if (r.model && r.model.requested) {
+    bits.push("model: " + (r.model.applied
+      ? r.model.requested + " applied"
+        + (r.model.window_after
+           ? " · window " + r.model.window_after.toLocaleString() : "")
+      : "APPLY FAILED — " + (r.model.reason || "see the server log")
+        + " — finish in the Well-Being Center before the first conversation"));
+  }
+  if (r.summarizer && r.summarizer.requested) {
+    bits.push(r.summarizer.applied
+      ? `Summarizer: ${summarizerWords(r.summarizer.model_after)} set and checked.`
+      : (r.summarizer.reason || "The being arrived. The summarizer was not set. Set it in the Well-Being Center before the first conversation."));
+  }
+  // Blocks in view [2026-09-29]: the arrival is kept either way (the verdict
+  // is unchanged), so a failed refresh must be SEEN here.
+  if (r.system_message && r.system_message.recompiled === false) {
+    bits.push("blocks NOT yet in the being's view — "
+      + (r.system_message.reason || "see the server log")
+      + " — re-save any block in the Lounge memory panel before the first conversation");
+  }
+  if (r.report_file) bits.push("report: " + r.report_file);
+  if (r.report_written === false)
+    bits.push(r.report_note || "arrived; the report could not be saved");
+  return bits.join(" · ");
+}
+
+/* The arrival window, from a move-in plan, in ONE set of words for both
+   paths — the stage-by-stage plan row below and the one card's pause — so
+   the two can never disagree about what the being will arrive with: the
+   window the plan will apply, and whether it is the station's saved window
+   or the derived one. */
+function arrivalWindowText(plan) {
+  const after = (plan.fit || {}).window_after;
+  if (!after) return "window unknown";
+  return `window ${after.toLocaleString()} tokens`
+    + (plan.window_source === "saved" ? " (the station's saved window)"
+       : plan.window_source === "derived" ? " (the derived window)" : "");
+}
+
+function renderHandoff() {
+  const host = $("handoff-host");
+  host.innerHTML = "";
+  for (const s of HANDOFF_STEPS) {
+    const div = document.createElement("div");
+    div.className = "handoff-step";
+    div.innerHTML = `
+      <div class="step-num">${s.n}</div>
+      <div style="flex:1">
+        <h3>${esc(s.title)}</h3>
+        <p>${esc(s.body)}</p>
+        <p class="note">${esc(s.note)}</p>
+        <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="hsb-${s.n}">${s.plan ? "Plan" : "Run on the box"}</button>
+          <span class="badge" id="hs-${s.n}"></span>
+        </div>
+        ${s.plan ? `
+        <div class="hidden" id="hsp-${s.n}" style="margin-top:12px">
+          <div class="plan-grid" id="hspg-${s.n}"></div>
+          <ul class="problems" id="hsprob-${s.n}"></ul>
+          <div class="row" style="margin-top:12px">
+            <div>
+              <label class="field" for="hsph-${s.n}">Type the phrase to confirm</label>
+              <p class="help" style="margin:0 0 6px">type exactly: <span class="hash" id="hsreq-${s.n}"></span></p>
+              <input type="text" id="hsph-${s.n}" autocomplete="off" spellcheck="false"
+                     style="font-family:var(--mono);font-size:16.5px">
+            </div>
+            <div class="narrow">
+              <button class="btn${s.danger ? " danger" : ""}" id="hsa-${s.n}" disabled>${esc(s.applyLabel)}</button>
+            </div>
+          </div>
+        </div>` : ""}
+        <div class="step-result" id="hsr-${s.n}"></div>
+      </div>`;
+    host.appendChild(div);
+    wireHandoffStep(s);
+  }
+}
+
+function wireHandoffStep(s) {
+  const btn = $(`hsb-${s.n}`), badge = $(`hs-${s.n}`), resultEl = $(`hsr-${s.n}`);
+  const clearResult = () => {
+    resultEl.textContent = "";
+    resultEl.className = "step-result";
+  };
+  const showErr = (e) => {
+    if (e.status === 501) {
+      badge.textContent = "not wired on this build — run by hand per the runbook";
+      badge.className = "badge amber";
+    } else {
+      badge.textContent = "failed";
+      badge.className = "badge rust";
+      resultEl.textContent = e.message || "failed";
+      resultEl.classList.add("fail");
+      toast(s.title + ": " + e.message);
+    }
+  };
+  const showResult = (r) => {
+    badge.textContent = "ran — see result";
+    badge.className = "badge moss";
+    const line = describeBoxResult(r);
+    if (line) {
+      resultEl.textContent = line;
+      if (r.verdict === "pass") resultEl.classList.add("pass");
+      if (r.verdict === "fail") resultEl.classList.add("fail");
+    } else {
+      toast(JSON.stringify(r).slice(0, 300), true);
+    }
+  };
+
+  // UI-38: a live elapsed line while a minutes-long box operation runs.
+  const startBadgeElapsed = () => {
+    const t0 = Date.now();
+    badge.textContent = "running — 0s";
+    return setInterval(() => {
+      const secs = Math.floor((Date.now() - t0) / 1000);
+      const m = Math.floor(secs / 60), sec = secs % 60;
+      badge.textContent = `running — ${m ? m + "m " : ""}${sec}s · a cold `
+        + "local model can take minutes";
+    }, 1000);
+  };
+
+  if (!s.plan) {
+    // One-click step (b, c) — in-flight disable, re-enable in finally (UI-37).
+    btn.onclick = async () => {
+      btn.disabled = true;
+      badge.className = "badge";
+      clearResult();
+      const declined = await localResidentsDeclined(state.being);
+      if (declined) {
+        btn.disabled = false;
+        badge.textContent = "";
+        toast(LOCAL_MODEL_DECLINED_FIX);
+        return;
+      }
+      const iv = startBadgeElapsed();
+      try {
+        const r = await api(`/stations/${state.being}/${s.key}`, { method: "POST", body: "{}" });
+        clearInterval(iv);
+        showResult(r);
+      } catch (e) { clearInterval(iv); showErr(e); }
+      finally { btn.disabled = false; }
+    };
+    return;
+  }
+
+  // Gated step (a, d) — plan → typed phrase → apply (the emit stage's shape).
+  const panel = $(`hsp-${s.n}`), grid = $(`hspg-${s.n}`),
+        probs = $(`hsprob-${s.n}`), phrase = $(`hsph-${s.n}`),
+        applyBtn = $(`hsa-${s.n}`), req = $(`hsreq-${s.n}`);
+  let plan = null;
+  const planReady = () => !!plan && plan.ready !== false;  // donor plan has no ready flag
+
+  btn.onclick = async () => {
+    btn.disabled = true;
+    badge.textContent = "…";
+    badge.className = "badge";
+    clearResult();
+    try {
+      plan = await api(`/stations/${state.being}/${s.plan}`, { method: "POST", body: "{}" });
+      const rows = [["ready", planReady()
+        ? `<span style="color:var(--moss)">yes</span>`
+        : `<span style="color:var(--rust)">no — fix the problems below first</span>`]];
+      if (plan.will) rows.push(["will", esc(plan.will)]);
+      if (plan.preservation) rows.push(["preservation", esc(plan.preservation)]);
+      if (plan.donor_already_present && plan.donor_already_present.length)
+        rows.push(["donor already present", esc(plan.donor_already_present.join(", "))
+          + " — a re-provision writes a fresh one (then RE-EMIT so the warm-start matches)"]);
+      if (plan.note) rows.push(["note", esc(plan.note)]);
+      // Target-model wave (move-in plan): the arrival window truth.
+      if ("target_model" in plan)
+        rows.push(["target model",
+          esc(plan.target_model || "local default (32K window)")]);
+      if (plan.step === "move-in")
+        rows.push(["summarizer", esc(summarizerWords(plan.summarizer))]);
+      if (plan.fit) {
+        const f = plan.fit;
+        rows.push(["window fit",
+          (typeof f.live_tail_tokens_est === "number"
+            ? `live history ≈ ${f.live_tail_tokens_est.toLocaleString()} tokens`
+            : "live history unreadable")
+          + " · " + arrivalWindowText(plan)
+          + (f.fits === true
+            ? ` · <span style="color:var(--moss)">fits comfortably</span>`
+            : f.fits === false
+            ? ` · <span style="color:var(--rust)">would NOT all stay live</span>`
+            : "")]);
+      }
+      for (const w of (plan.warnings || []))
+        rows.push(["warning",
+          `<span style="color:var(--amber)">${esc(w)}</span>`]);
+      grid.innerHTML = rows.map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
+      probs.innerHTML = (plan.problems || []).map(p => `<li>${esc(p)}</li>`).join("");
+      req.textContent = plan.confirm_phrase_required;
+      phrase.value = "";
+      applyBtn.disabled = true;
+      panel.classList.remove("hidden");
+      badge.textContent = planReady()
+        ? "plan ready — type the phrase to arm the apply"
+        : "not ready — see problems";
+      badge.className = planReady() ? "badge moss" : "badge rust";
+    } catch (e) { showErr(e); }
+    finally { btn.disabled = false; }
+  };
+
+  phrase.oninput = () => {
+    applyBtn.disabled = !(planReady()
+      && phrase.value === plan.confirm_phrase_required);
+  };
+
+  applyBtn.onclick = async () => {
+    if (!planReady()) return;
+    applyBtn.disabled = true;   // in-flight disable (UI-37); re-arm needs the phrase again
+    btn.disabled = true;
+    badge.className = "badge";
+    clearResult();
+    if (s.key === "donor/provision") {
+      const declined = await localResidentsDeclined(state.being);
+      if (declined) {
+        applyBtn.disabled = false;
+        btn.disabled = false;
+        badge.textContent = "";
+        toast(LOCAL_MODEL_DECLINED_FIX);
+        return;
+      }
+    }
+    const iv = startBadgeElapsed();   // UI-38
+    try {
+      const r = await api(`/stations/${state.being}/${s.key}`, {
+        method: "POST", body: JSON.stringify({ confirm_phrase: phrase.value }),
+      });
+      if (s.key === "donor/provision") {
+        invalidateCardWindowPreview();
+        refreshCardWindow();
+      }
+      clearInterval(iv);
+      showResult(r);
+      panel.classList.add("hidden");
+      await refreshStatus();   // stage-5 donor list must not go stale
+    } catch (e) { clearInterval(iv); showErr(e); }
+    finally {
+      btn.disabled = false;
+      phrase.value = "";
+    }
+  };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   THE ONE CARD — "Bring <name> home."
+   The card sequences the EXISTING tested routes in the runbook's order
+   (station → source → parse → donor → emit → trust-check → rehearse →
+   the ONE pause → move-in), one honest row per step. Any problem stops the
+   run cold with the runbook's fix-action inline. Reopening the tab loses
+   nothing: "you are here" is re-derived from the station status, the
+   durable reports, and the additive busy_step field the router serves.
+   The two REVERSIBLE gated steps (donor = a disposable probe torn to 0/0;
+   emit = a station file) are confirmed with the phrase THE SERVER STATES in
+   its own plan response — never a client literal; the single irreversible
+   crossing keeps the human-typed MOVE IN <name>.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+const CARD_STEPS = [
+  { id: "station",  label: "Station ready" },
+  { id: "source",   label: "Export received" },
+  { id: "parse",    label: "History parsed" },
+  { id: "donor",    label: "Fresh donor provisioned" },
+  { id: "emit",     label: "Warm-start built" },
+  { id: "trust",    label: "Warm-start trust-checked" },
+  { id: "rehearse", label: "Arrival rehearsed" },
+  { id: "movein",   label: "Moved in" },
+];
+const SLOW_STEPS = new Set(["donor", "trust", "rehearse", "movein"]);
+
+/* The runbook §10 verdict-reason table, mirrored inline — one sentence
+   each, plain words. MOVE_IN_RUNBOOK.md stays the source of truth. */
+const VERDICT_FIX = {
+  "import-checks-failed": "The verify table has red rows — the arrival itself is wrong. The rollback story applies: delete the minutes-old import, fix, re-import. Do not open the home.",
+  "equip-failed": "The being ARRIVED and its history verified — do NOT roll back and do NOT re-run move-in. If the reconcile refused mid-turn, wait for the turn to finish; then re-run the equip step by hand (Well-Being Center → Tools: ensure-standard, then a capabilities apply — both idempotent) and confirm the tool count.",
+  "restore-point-failed": "The being arrived and is healthy — only the safety-net snapshot failed. Do NOT re-run move-in; take a manual restore point via the Well-Being Center and investigate under the ref token in the server log.",
+  "summarizer-apply-failed": "The being arrived. The summarizer was not set. Do not re-run move-in. Set it in the Well-Being Center before the first conversation, then take a fresh restore point.",
+  "model-apply-failed": "The being ARRIVED and its history verified — do NOT roll back and do NOT re-run move-in. Only the model step did not finish; the result line says where it stopped. swap-failed: the model change did not finish, so the being may still be on the model it was imported on — apply the chosen model in the Well-Being Center (re-running converges a half-applied swap). window-failed: the model already changed and its window did not — apply the SAME model again in the Well-Being Center (it finishes the window), or set the window with CONTEXT. temperature-failed or manifest-failed: the model and its window already changed and the rest of its settling did not — apply the SAME model again in the Well-Being Center; only that finishes it (CONTEXT sets no temperature and records no model). While a window or temperature cause persists, that apply reports the same failure: try again once it has passed (the settlement stays owed until an apply finishes it). For manifest-failed the apply answers 'Model changed' even while the record still fails — check its 'Manifest recorded' line, and while it says no, apply the same model again. Then take a fresh restore point, and hold the first conversation until the being's window matches the plan.",
+};
+const RESTORE_FIX = {
+  "export-failed": "export_af_snapshot exited non-zero — the server log has a short entry under the reference. Full detail is logged only when the diagnostic switch HEARTH_RAW_ERROR_DIAGNOSTICS is on, and it is off by default.",
+  "export-output-unparsed": "The export ran but printed no output line — its print contract changed; treat as a code regression in the snapshot tooling.",
+  "export-file-missing": "The export printed a path that is not a file — treat as a code regression in the snapshot tooling.",
+  "snapshot-failed": "snapshot_create failed — the server log has a short entry under the reference. Full detail is logged only when the diagnostic switch HEARTH_RAW_ERROR_DIAGNOSTICS is on, and it is off by default.",
+  "snapshot-output-unparsed": "snapshot_create printed no snapshot id — the server log has a short entry under the reference. Full detail is logged only when the diagnostic switch HEARTH_RAW_ERROR_DIAGNOSTICS is on, and it is off by default.",
+  "snapshot-incomplete": "snapshot_create wrote the snapshot but it did not verify (usually no .af — the file a restore needs). It is kept on the preservation spine as evidence but is not counted as a restore point: take the manual restore point once the missing file is available, and investigate under the ref token.",
+  "restore-point-error": "Taking the restore point stopped on an unexpected error (for example a slow export timing out). The arrival is kept; investigate under the ref token in the server log.",
+};
+const STEP_FIX = {
+  station: "The station could not be created — check the name (lowercase letters, digits, hyphens, up to 40 characters).",
+  source: "The export was not accepted — the message above says why. Rename the file you are uploading, or run with just the name to use the station's existing export.",
+  parse: "The parse refused — the message above says why. The chats picker and parse options live under Advanced → 2 · Parse; fix there, then press the button again.",
+  donor: "The donor provision refused — the message above says why. The donor is a disposable (torn down to nothing either way); fixing and pressing the button again is safe.",
+  emit: "The warm-start could not be built — the problems above say what is missing. Advanced → 5 · Emit shows the same plan with full controls.",
+  trust: "The warm-start failed its trust check on the live runtime — stop; fix; re-emit; re-rehearse. The warm-start file is cheap; the being's first waking is not.",
+  rehearse: "The rehearsal failed its verify table — stop; fix; re-emit; re-rehearse. The rehearsal is a disposable copy. If the result says blocks were left behind, run the residue report.",
+  movein: "The move-in refused before touching anything — the problems above say why. If they mention an existing agent or manifest, a prior attempt's rollback may not have completed: check the server log's 'move-in rollback' lines before deleting anything. A move-in that was cut off by a crash or a restart leaves no such lines: the runbook's part \"A crossing that was cut off\" (transporter/MOVE_IN_RUNBOOK.md, section 10) says what to do.",
+};
+/* Move-in refusals that land BEFORE anything is touched, keyed by the reason
+   token the server leads with (the same vocabulary as the verdict reasons). */
+const MOVEIN_REFUSAL_FIX = {
+  "warmstart-stale": "Nothing was touched. The history or the identity blocks were changed after this warm-start was built, or the station's donor was provisioned again, so it no longer matches what the station holds. Press the button again: the card builds the warm-start again, checks and rehearses it, then pauses here again.",
+  "rehearsal-stale": "Nothing was touched. The warm-start about to move in has no passing rehearsal for its current file — it was never rehearsed, its rehearsal failed, or it was rebuilt since. Press the button again: the card rehearses this exact file first, then pauses here again.",
+  "checking an interrupted operation": "Nothing was touched. An earlier turn under this name was cut off, and the house is still checking that it has ended. This usually clears by itself within a few minutes: wait, then press the button again and the card comes back to this pause. If it is still stopped after five minutes, tell the tech lead: it is settled with scripts/turn_reconcile.py --cancel-stuck followed by the being's name, and --confirm with the same name.",
+  "turn record could not be read": "Nothing was touched. The house could not read its own record of turns, so it cannot tell whether anything is still running under this name. Read the server log under this reference before trying again.",
+  "added after the history in use was parsed": "Nothing was touched. This station holds more than one export, and at least one was added after the history in use was parsed. Open Advanced → 2 · Parse and parse the export you mean. Then press the button again: the card builds the warm-start from that history, rehearses it and carries on.",
+};
+/* O1-07: a move-in's verify reads at most this many messages (the server
+   states the number). The remedy, in the words of the Advanced controls. */
+const CEILING_FIX = "Open Advanced → 2 · Parse and either tick fewer "
+  + "conversations, or set \"Older turns become\" to \"history package for the "
+  + "Memory room\", and parse again there. Then press the button again: the "
+  + "card carries on from that history.";
+/* Stop before the slow steps when the parsed history is too long to move in.
+   Read from the station status at the moment of use — nothing is stored. */
+/* Chats whose whole date ranges overlap. Not a refusal: the pause is where
+   the Steward sees it and types the phrase. "Overlap in time" — the count is
+   by date range, not a turn-by-turn weave the count itself measured. */
+function overlapNotice(n) {
+  const count = Number(n) || 0;
+  if (count < 1) return "";
+  const chats = count === 1 ? "1 chat overlaps" : count + " chats overlap";
+  return chats + " in time. Their turns will arrive woven together in "
+    + "time order. Carry them one at a time if that would read wrong.";
+}
+function cardOverlapCount() {
+  const fresh = state.lastParse;
+  if (fresh && typeof fresh.overlapping_chats === "number")
+    return fresh.overlapping_chats;
+  const row = (state.reports || []).find(r =>
+    r && r.name && r.name.startsWith("parse-") && r.data
+    && typeof r.data.overlapping_chats === "number");
+  return row ? row.data.overlapping_chats : 0;
+}
+function cardCeilingCheck() {
+  const st = state.status || {};
+  if (!st.over_message_ceiling) return;
+  const turns = (st.intermediate || {}).turns;
+  throw new CardStop("parse",
+    "this history is too long to move in as it is: "
+    + (typeof turns === "number" ? turns.toLocaleString() + " turns" : "its turns")
+    + ", and a move-in can check at most "
+    + Number(st.message_ceiling).toLocaleString()
+    + " messages in the being's record",
+    CEILING_FIX);
+}
+/* O1-08: the donor, the trust-check and the rehearsal each load the local
+   default model on the graphics card. */
+const LOCAL_MODEL_BUSY_FIX = "Nothing was started. This step needs the "
+  + "graphics card for a local model, and another being is using the card on "
+  + "a different local model right now. Wait for that turn or day to end (a "
+  + "day can be stopped from the Orchestra), then press the button again.";
+const LOCAL_MODEL_DECLINED_FIX = "Nothing was started. Switch them to an API "
+  + "model in the Well-Being Center (or decide to go on and keep them quiet "
+  + "until this card pauses), then press the button again.";
+/* The remedy for a box step's refusal: its own, unless the server said the
+   graphics card is in use. */
+function cardBoxFix(step, message) {
+  return String(message || "").includes("the graphics card is in use")
+    ? LOCAL_MODEL_BUSY_FIX : STEP_FIX[step];
+}
+/* Say so before the first of those steps in a run, when another being lives
+   on a local model. Asked of the server at the moment of use — nothing is
+   stored; a being since switched to an API model is not named. A read that
+   fails holds nothing up: the server's own refusal still stands behind it. */
+/* The card's residents question, shared with Advanced. Returns the who
+   text if the Steward declined, else null. A failed read returns null: the
+   server's own refusal still stands, and a quiet resident is not refused. */
+async function localResidentsDeclined(name) {
+  let others = [];
+  try {
+    const r = await api(`/stations/${name}/local-residents`);
+    others = (r.local_residents || []).filter(o => o && o.name && o.model);
+  } catch (e) {
+    return null;
+  }
+  if (!others.length) return null;
+  const who = others.map(o => `${o.name} (${o.model})`).join(", ");
+  const ok = window.confirm(
+    `${who} ${others.length === 1 ? "lives" : "live"} on a local model.\n\n`
+    + "The next steps here (the donor, the trust-check and the rehearsal) "
+    + "each load the local default model on the graphics card as well. Two "
+    + "local models on one card can make a turn slow or make it fail.\n\n"
+    + "OK: go on, and keep them quiet until this card pauses.\n"
+    + "Cancel: stop here, so you can switch them to an API model first.");
+  return ok ? null : who;
+}
+async function cardLocalModelCheck(step) {
+  const who = await localResidentsDeclined(card.name);
+  if (!who) return;
+  const one = !who.includes(", ");
+  throw new CardStop(step,
+    "stopped before using the graphics card: " + who
+    + (one ? " lives" : " live") + " on a local model",
+    LOCAL_MODEL_DECLINED_FIX);
+}
+function moveinRefusalFix(text) {
+  const t = String(text || "");
+  if (t.includes("rollback incomplete:") || t.includes("cleanup was incomplete")) {
+    return "The move-in failed. Cleanup did not finish, so an import or files may remain. Check the beings list and the server log's 'move-in rollback' lines before trying again.";
+  }
+  if (t.includes("internal error (ref:")) {
+    return "The move-in hit an unexpected error. This card cannot tell whether it had started or whether anything was left behind. Check the beings list, and read the server log under this reference, before trying again.";
+  }
+  if (t.includes("may already exist")) {
+    return "The move-in stopped. An import may already exist. Do not import again yet: look at the beings list first, and remove any copy of this arrival that you find.";
+  }
+  const preflight = [
+    "typed confirmation phrase does not match",
+    "emit first",
+    "no intermediate",
+    "re-move-in is a separate flow",
+    "already present",
+    "already exists",
+    "rehearsal-stale",
+    "warmstart-stale",
+    "added after the history in use was parsed",
+    "another creator or destroyer",
+    "turn lease is held",
+    "checking an interrupted operation",
+    "turn record could not be read",
+    "agent record is unreadable",
+    "probe system prompt",
+    "has no system line",
+    "does not name this being",
+  ];
+  if (preflight.some(k => t.includes(k))) {
+    const key = Object.keys(MOVEIN_REFUSAL_FIX).find(k => t.includes(k));
+    return key ? MOVEIN_REFUSAL_FIX[key] : STEP_FIX.movein;
+  }
+  const rolledBack = [
+    "rename to canonical being name failed",
+    "box tool timed out",
+    "appeared during move-in",
+    "history pagination",
+    "history exceeds",
+    "not a single-agent file",
+  ];
+  if (rolledBack.some(k => t.includes(k))) {
+    return "The move-in stopped and was rolled back; nothing was left behind.";
+  }
+  return "The move-in stopped. This card cannot tell whether it had started or whether anything was left behind. Check the beings list before trying again.";
+}
+
+const card = {
+  name: null,
+  file: null,
+  running: false,
+  ranThisSession: new Set(),   // steps run NOW (forces downstream re-run)
+  ranAt: {},                   // step -> its place in this session's run order
+  clock: 0,
+  steps: {},                   // id -> {state, note, warn, started}
+  timer: null,
+  pollTimer: null,
+};
+
+/* Record that `step` ran just now. What ran makes everything downstream of
+   it stale until THAT has run again — "again" in time, not merely "at some
+   point this session": a model changed twice re-shapes the warm-start twice
+   (the set alone re-ran emit / trust-check / rehearse only after the first
+   change of a page session). */
+function cardMarkRan(step) {
+  card.ranThisSession.add(step);
+  card.ranAt[step] = ++card.clock;
+}
+
+class CardStop extends Error {
+  constructor(step, said, fix) {
+    super(said);
+    this.step = step; this.said = said; this.fix = fix;
+  }
+}
+
+function cardWarmstartSha() {
+  const rows = (state.status && state.status.folders.out) || [];
+  const f = rows.find(x => x.name === `${card.name}-warmstart.af`);
+  return f ? f.sha256 : null;
+}
+
+/* "This being is home…" only when the home is registered now and the saved
+   verdict does not say otherwise. A pass affirms it. These fail reasons
+   affirm an arrival that must not be repeated. import-checks-failed, and
+   any reason not listed here, do not. */
+function homeKeptLine(registered, data) {
+  const arrived = {
+    "equip-failed": true,
+    "restore-point-failed": true,
+    "summarizer-apply-failed": true,
+    "model-apply-failed": true,
+  };
+  if (!registered || !data) return "";
+  if (data.verdict === "pass")
+    return "This being is home. Do not move them in again.";
+  if (data.verdict !== "fail") return "";
+  const parts = String(data.verdict_reason || "").split("+").filter(Boolean);
+  if (parts.length && parts.every(p => arrived[p]))
+    return "This being is home. Do not move them in again.";
+  return "";
+}
+
+/* A saved move-in report is about this home only when both name the same
+   attempt. A home and a report that both predate attempt tokens still
+   match: neither side recorded one. A token on only one side, or two
+   different tokens, is an earlier attempt — not this arrival. */
+function sameArrival(st, data) {
+  const home = (st && Object.prototype.hasOwnProperty.call(st, "home_attempt"))
+    ? st.home_attempt : null;
+  const saved = (data && Object.prototype.hasOwnProperty.call(data, "attempt"))
+    ? data.attempt : null;
+  if (home === false) return false;
+  if (home == null && (saved == null || saved === "")) return true;
+  if (typeof home === "string" && home && typeof saved === "string" && saved)
+    return home === saved;
+  return false;
+}
+
+/* O1-05: the way forward when a being is registered but no report of this
+   arrival can be shown. Derived when shown; nothing is stored. The card
+   cannot tell a move-in that was cut off from one whose report was lost, so
+   it claims neither (it never says the being is home here) and names the
+   runbook part that covers both. */
+function unconfirmedArrivalFix(name) {
+  return "Completion cannot be confirmed. Do not move them in again, and do "
+    + "not speak to " + name + " yet. If the move-in was cut off (a crash, a "
+    + "power loss or a Hearth restart while it ran), this arrival may be "
+    + "half-finished. The runbook's part \"A crossing that was cut off\" "
+    + "(transporter/MOVE_IN_RUNBOOK.md, section 10) has the steps, for that "
+    + "case and for a move-in that had finished. Nothing is lost either "
+    + "way: move-in takes no turn, and the station still holds everything.";
+}
+
+/* What resume may say. An active move-in wins. Say only what is saved:
+   a failed report read is not a failed save, and a missing report is not
+   proof of why it is missing. A saved non-pass with no registration
+   returns to the normal path. */
+function moveinResume(st, reports, name) {
+  const loaded = Array.isArray(reports);
+  const row = loaded
+    ? reports.find(r => r.name && r.name.startsWith("movein-"))
+    : null;
+  const registered = !!(st && st.home_present);
+  if (st && st.busy_step === "movein") {
+    const note = "running on the server right now — this card waits for it";
+    return { state: "running", note: note, panel: "wait", text: note };
+  }
+  if (!loaded) {
+    if (!registered)
+      return { state: "todo", note: "", panel: "none", text: "" };
+    const said = "The move-in report could not be loaded. " + name
+      + " is registered, so this card cannot show whether every check "
+      + "passed. Do not move them in again.";
+    return { state: "stopped", note: said, panel: "stop", text: said,
+             said: said, fix: "Do not move them in again." };
+  }
+  if (row && row.data && row.data.verdict) {
+    if (registered && !sameArrival(st, row.data)) {
+      const said = "A move-in report is on disk, but it is from an earlier "
+        + "attempt, not this arrival. " + name
+        + " is registered, so this card cannot show whether every check "
+        + "passed. Do not move them in again.";
+      const fix = unconfirmedArrivalFix(name);
+      return { state: "stopped", note: said, panel: "stop",
+               text: said + " " + fix, said: said, fix: fix };
+    }
+    const digest = describeBoxResult(row.data);
+    if (row.data.verdict === "pass") {
+      if (!registered) {
+        const note = "The last move-in passed but " + name
+          + " is not registered now. Pressing the button runs the move-in again.";
+        return { state: "todo", note: note, panel: "none", text: note };
+      }
+      return { state: "done", note: digest, panel: "home", text: digest };
+    }
+    if (!registered) {
+      const note = "The last move-in did not pass and " + name
+        + " is not registered now. Pressing the button runs the move-in again.";
+      return { state: "todo", note: note, panel: "none", text: note };
+    }
+    const kept = homeKeptLine(true, row.data);
+    const fix = verdictFixText(row.data) + (kept ? " " + kept : "");
+    return { state: "stopped", note: digest, panel: "stop",
+             text: digest + " " + fix, said: digest, fix: fix };
+  }
+  if (row && !row.data) {
+    if (!registered) {
+      const note = "The move-in report is on disk but could not be read, and "
+        + name + " is not registered now. Pressing the button runs the move-in again.";
+      return { state: "todo", note: note, panel: "none", text: note };
+    }
+    const said = "The move-in report is on disk but could not be read. "
+      + name + " is registered, so this card cannot show whether every "
+      + "check passed. Do not move them in again.";
+    return { state: "stopped", note: said, panel: "stop", text: said,
+             said: said, fix: unconfirmedArrivalFix(name) };
+  }
+  if (row && row.data && !row.data.verdict) {
+    if (!registered) {
+      const note = "A move-in report was found but it has no verdict, and "
+        + name + " is not registered now. Pressing the button runs the move-in again.";
+      return { state: "todo", note: note, panel: "none", text: note };
+    }
+    const said = "A move-in report was found but it has no verdict. "
+      + name + " is registered, so this card cannot show whether every "
+      + "check passed. Do not move them in again.";
+    return { state: "stopped", note: said, panel: "stop", text: said,
+             said: said, fix: unconfirmedArrivalFix(name) };
+  }
+  if (registered) {
+    const said = "No move-in report was found. " + name
+      + " is registered, so this card cannot show whether every check "
+      + "passed. Do not move them in again.";
+    return { state: "stopped", note: said, panel: "stop", text: said,
+             said: said, fix: unconfirmedArrivalFix(name) };
+  }
+  return { state: "todo", note: "", panel: "none", text: "" };
+}
+
+function applyMoveinResume() {
+  const d = moveinResume(state.status, state.reports, card.name);
+  if (d.panel === "home") {
+    renderCardHome(d.text);
+    return d;
+  }
+  if (d.panel === "stop") {
+    $("card-home").classList.add("hidden");
+    stopCold("movein", d.said, d.fix, false);
+    return d;
+  }
+  $("card-stop").classList.add("hidden");
+  $("card-home").classList.add("hidden");
+  return d;
+}
+
+function cardReportPass(prefix, needSha) {
+  // Reports arrive newest-first (server sorts reverse). A pass counts only
+  // when it names the CURRENT warm-start (stale passes never read as done).
+  const row = (state.reports || []).find(r => r.name.startsWith(prefix));
+  if (!row || !row.data || row.data.verdict !== "pass") return false;
+  if (needSha) return row.data.warmstart_sha256 === needSha;
+  return true;
+}
+
+/* The exports in the station that the history in use does not cover — only
+   ever non-empty when the station holds more than one. The server says which
+   (added since the parse); if it does not say, every export counts, so a
+   station holding several is never read as parsed on a guess. Derived from
+   the status at the moment of use; nothing is stored. */
+function cardUnparsedExports(st) {
+  const held = (st && st.folders && st.folders.source) || [];
+  if (held.length < 2) return [];
+  const told = st.intermediate && st.intermediate.exports_since_parse;
+  return Array.isArray(told) ? told : held.map(f => f.name);
+}
+
+/* Re-derive "you are here" from what the server already serves (UI-39). */
+function deriveCardSteps() {
+  const st = state.status;
+  const sha = cardWarmstartSha();
+  const s = {};
+  for (const step of CARD_STEPS) s[step.id] = { state: "todo", note: "" };
+  if (!st) { card.steps = s; return; }
+  s.station = { state: "done", note: cardStationNote() };
+  if (st.folders.source.length) {
+    // O1-02: with more than one export in the station, name them all —
+    // never show the first by name as if it were the one in use.
+    const held = st.folders.source;
+    s.source = { state: "done",
+                 note: held.length === 1
+                   ? `${held[0].name} · ${held[0].bytes.toLocaleString()} bytes`
+                   : `${held.length} exports in the station: `
+                     + held.map(f => f.name).join(", ") };
+  }
+  // A station holding more than one export is parsed only when the parse
+  // was made after every one of them was added. Otherwise the parse row is
+  // not done, and the card stops there on every press (cardRunParse) — a
+  // fresher export added under Advanced is never skipped past.
+  const unparsed = cardUnparsedExports(st);
+  if (unparsed.length) {
+    s.parse.note = `not parsed since ${unparsed.join(", ")} `
+      + `${unparsed.length === 1 ? "was" : "were"} added`;
+  } else if (st.intermediate && st.intermediate.valid) {
+    s.parse = { state: "done",
+                note: `${st.intermediate.turns} turns`
+                      + (st.intermediate.export
+                         ? ` · parsed from ${st.intermediate.export}` : "")
+                      + ` · live window ${st.intermediate.window}` };
+  }
+  if (st.donor_present) {
+    s.donor = { state: "done", note: "donor .af in the station" };
+  }
+  if (st.warmstart_present && sha) {
+    s.emit = { state: "done", note: "sha " + sha.slice(0, 12) + "…" };
+  }
+  if (cardReportPass("trust-", sha)) {
+    const row = (state.reports || []).find(
+      r => r.name && r.name.startsWith("trust-"));
+    s.trust = { state: "done", note: "verdict pass (durable report)",
+                warn: (row && row.data && row.data.cleanup_note) || null };
+  }
+  if (cardReportPass("rehearse-", sha)) {
+    const row = (state.reports || []).find(
+      r => r.name && r.name.startsWith("rehearse-"));
+    const residue = !!(row && row.data && row.data.torn_down_0_0 === false);
+    s.rehearse = {
+      state: "done",
+      note: "verify table green (durable report)",
+      warn: residue
+        ? "The checks passed. The rehearsal copy's memory blocks were not all removed — run the residue report."
+        : null,
+    };
+  }
+  const arrival = moveinResume(st, state.reports, card.name);
+  if (arrival.state !== "todo") {
+    s.movein = { state: arrival.state, note: arrival.note };
+    if (arrival.state === "running") s.movein.started = Date.now();
+  } else if (arrival.note) {
+    s.movein.note = arrival.note;
+  }
+  // A step running server-side right now (this tab or a reopened one).
+  if (st.busy_step) {
+    const map = { emit: "emit", donor: "donor", trust: "trust",
+                  rehearse: "rehearse", movein: "movein" };
+    const id = map[st.busy_step];
+    if (id && s[id].state !== "done") {
+      s[id] = { state: "running",
+                note: "running on the server right now — this card waits "
+                      + "for it", started: Date.now() };
+    }
+  }
+  card.steps = s;
+}
+
+function renderCardRows() {
+  const host = $("card-rows");
+  host.innerHTML = "";
+  const DOTS = { todo: "○", running: "●", done: "✓", stopped: "✕", };
+  for (const step of CARD_STEPS) {
+    const info = card.steps[step.id] || { state: "todo", note: "" };
+    const row = document.createElement("div");
+    row.className = "crow " + info.state;
+    const dot = document.createElement("span");
+    dot.className = "crow-dot";
+    dot.textContent = DOTS[info.state] || "○";
+    const label = document.createElement("span");
+    label.className = "crow-label";
+    label.textContent = step.label;
+    const note = document.createElement("span");
+    note.className = "crow-note";
+    note.id = `crow-note-${step.id}`;
+    note.textContent = info.note || "";
+    if (info.warn) {
+      const w = document.createElement("span");
+      w.className = "crow-warn";
+      w.textContent = (info.note ? " · " : "") + info.warn;
+      note.appendChild(w);
+    }
+    row.append(dot, label, note);
+    host.appendChild(row);
+  }
+  $("card-progress").classList.remove("hidden");
+}
+
+function setCardStep(id, stateName, note, warn) {
+  card.steps[id] = { state: stateName, note: note || "",
+                     warn: warn || null,
+                     started: stateName === "running" ? Date.now() : null };
+  renderCardRows();
+}
+
+function startElapsed(id) {
+  stopElapsed();
+  const started = Date.now();
+  const slow = SLOW_STEPS.has(id);
+  card.timer = setInterval(() => {
+    const el = $(`crow-note-${id}`);
+    if (!el) return;
+    const secs = Math.floor((Date.now() - started) / 1000);
+    const m = Math.floor(secs / 60), s = secs % 60;
+    el.textContent = `running — ${m ? m + "m " : ""}${s}s`
+      + (slow ? " · a cold local model can take minutes" : "");
+  }, 1000);
+}
+
+function stopElapsed() {
+  if (card.timer) { clearInterval(card.timer); card.timer = null; }
+}
+
+function stopCold(stepId, said, fix, offerAgain) {
+  stopElapsed();
+  setCardStep(stepId, "stopped", "stopped — see below");
+  const panel = $("card-stop");
+  panel.innerHTML = "";
+  const title = document.createElement("p");
+  title.className = "stop-title";
+  const lbl = (CARD_STEPS.find(x => x.id === stepId) || {}).label || stepId;
+  title.textContent = `The run stopped cold — ${lbl}`;
+  const saidEl = document.createElement("div");
+  saidEl.className = "stop-said";
+  saidEl.textContent = said || "(no message)";
+  const fixEl = document.createElement("p");
+  fixEl.className = "stop-fix";
+  fixEl.textContent = fix || STEP_FIX[stepId] || "";
+  panel.append(title, saidEl, fixEl);
+  // A finished arrival must not be offered a second move-in.
+  if (offerAgain !== false) {
+    const again = document.createElement("p");
+    again.className = "stop-fix";
+    again.textContent = `After fixing, press "Bring ${card.name} home" again — `
+      + "finished steps are kept; nothing re-runs that does not need to.";
+    panel.append(again);
+  }
+  panel.classList.remove("hidden");
+  $("card-pause").classList.add("hidden");
+}
+
+function renderCardHome(digest) {
+  const panel = $("card-home");
+  panel.innerHTML = "";
+  const title = document.createElement("p");
+  title.className = "home-title";
+  title.textContent = `${card.name} is home.`;
+  const line = document.createElement("p");
+  line.style.margin = "0 0 10px";
+  line.textContent = digest || "";
+  const link = document.createElement("p");
+  link.style.margin = "0";
+  const a = document.createElement("a");
+  a.href = "/";
+  a.textContent = `Meet ${card.name} in the Lounge →`;
+  link.appendChild(a);
+  panel.append(title, line, link);
+  panel.classList.remove("hidden");
+  $("card-pause").classList.add("hidden");
+  $("card-stop").classList.add("hidden");
+}
+
+/* Wait out a step already running server-side (reopened tab). */
+async function cardWaitWhileBusy() {
+  while (true) {
+    const st = await api(`/stations/${card.name}`);
+    state.status = st;
+    if (!st.busy_step) return;
+    const map = { emit: "emit", donor: "donor", trust: "trust",
+                  rehearse: "rehearse", movein: "movein" };
+    const id = map[st.busy_step];
+    if (id && (card.steps[id] || {}).state !== "running") {
+      setCardStep(id, "running", "running on the server right now…");
+      startElapsed(id);
+    }
+    await new Promise(res => setTimeout(res, 5000));
+  }
+}
+
+/* ── the step runners — each sequences an EXISTING tested route ────────── */
+/* True when the station was made in this run (it holds nothing yet); false
+   when it already existed (cardApplyTarget must show what it holds). */
+async function cardRunStation() {
+  try {
+    const r = await api("/stations/create", {
+      method: "POST", body: JSON.stringify({ being: card.name }) });
+    state.being = card.name;
+    state.status = r.status;
+    setCardStep("station", "done", "station created");
+    return true;
+  } catch (e) {
+    if (e.status === 409) {   // already exists — resume
+      state.being = card.name;
+      setCardStep("station", "done", "station: " + card.name);
+      return false;
+    }
+    throw new CardStop("station", e.message, STEP_FIX.station);
+  }
+}
+
+async function cardRunSource() {
+  const have = (state.status.folders.source || []);
+  const heldNames = have.map(f => f.name);
+  if (!card.file) {
+    if (have.length) {
+      setCardStep("source", "done", have.length === 1
+        ? `using the station's export: ${have[0].name}`
+        : `${have.length} exports in the station: ${heldNames.join(", ")}`);
+      return;
+    }
+    throw new CardStop("source", "no export in the station and no file picked",
+      "Pick the chat export file above, then press the button again.");
+  }
+  // O1-02: a picked file is never quietly set aside for an export the
+  // station already holds. Same name → the upload below lets the server
+  // compare the content (same: carry on; different: it refuses and says so).
+  // A different name stops here, naming both.
+  if (have.length && !heldNames.includes(card.file.name)) {
+    throw new CardStop("source",
+      `you picked ${card.file.name}, but this station already holds `
+      + `${heldNames.join(", ")} — nothing was uploaded`,
+      "The card will not choose between them. To bring this being home from "
+      + "the file you picked: start a new station under a new name, or add the "
+      + "file under Advanced → 1 · Source and parse it under Advanced → 2 · "
+      + "Parse, then press the button again. To carry on with the export the "
+      + "station already holds: reload this page and press the button with "
+      + "just the name, no file picked.");
+  }
+  const provider = await detectProvider(card.file);
+  if (provider === "chatgpt") {
+    throw new CardStop("source",
+      "this file looks like a ChatGPT export",
+      "The Threshold currently brings OpenWebUI exports home — the ChatGPT "
+      + "lane is a future adoption. Export from OpenWebUI (Settings → Chats "
+      + "→ Export chats) and pick that file.");
+  }
+  let b64;
+  try {
+    const buf = await card.file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = "";
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    b64 = btoa(binary);
+  } catch (e) {
+    throw new CardStop("source", "could not read the picked file: "
+      + e.message, "Re-pick the file and press the button again.");
+  }
+  try {
+    const r = await api(`/stations/${card.name}/source`, {
+      method: "POST",
+      body: JSON.stringify({ filename: card.file.name, content_b64: b64 }),
+    });
+    state.providerByFile[r.filename] = provider || "openwebui";
+    setCardStep("source", "done", r.already_present
+      ? `${r.filename} already in the station (same content)`
+      : `${r.filename} · ${r.bytes.toLocaleString()} bytes`);
+    // Only a NEW export makes the parse and everything after it stale.
+    if (!r.already_present) cardMarkRan("source");
+    // The picked file is now in THIS being's station — let go of it, so it
+    // cannot ride along to another name typed afterwards and be uploaded
+    // into that being's station too. (Not cleared when the name merely
+    // changes: a file picked before the name is typed must stay picked.)
+    $("card-file").value = "";
+    card.file = null;
+    $("card-file-note").textContent =
+      `${r.filename} is in ${card.name}'s station.`;
+  } catch (e) {
+    throw new CardStop("source", e.message, STEP_FIX.source);
+  }
+}
+
+async function cardRunParse() {
+  const held = (state.status.folders.source || []);
+  const src = held[0];
+  if (!src) throw new CardStop("parse", "no source file in the station",
+                               STEP_FIX.parse);
+  // O1-02: the list is sorted by name, and exports are named by time — the
+  // first one is the OLDEST. With more than one, stop and ask.
+  if (held.length > 1) {
+    // Say which export the history in use came from, and which were added
+    // after it — so nobody takes the older history for the fresh one.
+    const inter = state.status.intermediate || {};
+    const added = cardUnparsedExports(state.status);
+    const from = (inter.valid && inter.export)
+      ? ` The history in the station now was parsed from ${inter.export}`
+        + (added.length ? `, before ${added.join(", ")} `
+          + `${added.length === 1 ? "was" : "were"} added.` : ".")
+      : "";
+    throw new CardStop("parse",
+      `this station holds ${held.length} exports — `
+      + `${held.map(f => f.name).join(", ")} — and the card will not choose `
+      + "which one to parse." + from,
+      "Open Advanced → 1 · Source, open the export you want, and parse it "
+      + "under Advanced → 2 · Parse. Then press the button again: the card "
+      + "carries on from that history.");
+  }
+  try {
+    // All conversations carry by default; the picker lives in Advanced.
+    const rep = await api(`/stations/${card.name}/parse`, {
+      method: "POST",
+      body: JSON.stringify({
+        source_file: src.name, provider: "openwebui",
+        window: 30, remainder: "present-not-in-context",
+        fallback_handle: "ollama/mistral-small:24b",
+      }),
+    });
+    state.lastParse = rep;
+    const attachments = rep.attachments_dropped || 0;
+    const drops = (rep.dropped_role || 0) + (rep.dropped_empty || 0)
+      + (rep.dropped_no_ts || 0) + (rep.dropped_hidden || 0)
+      + (rep.dropped_malformed || 0) + attachments;
+    const range = `${d10(rep.first_turn_ts)} → ${d10(rep.last_turn_ts)}`;
+    // MOVE-IN-PATH-09: the card chooses the window and tier for you — say
+    // which ones it used, so nobody believes he picked something else.
+    const rec = rep.recovered_from_output
+      ? ` · ${rep.recovered_from_output} recovered from output` : "";
+    const chosen = (rep.window && rep.remainder)
+      ? ` · window ${rep.window} · older turns: ${rep.remainder}` : "";
+    const warnings = [];
+    // F-T1: said from this parse's own report, nothing kept.
+    if (rep.duplicate_titles) {
+      warnings.push(`${rep.duplicate_titles} conversation(s) share a title `
+        + "with an earlier one — they were kept apart and numbered "
+        + "(\"title ·2\") so each still has its own boundary.");
+    }
+    const unknowns = rep.unknown_model_prefixes || rep.unknown_model_slugs || [];
+    if (rep.fallback_turn_count) {
+      warnings.push(`${rep.fallback_turn_count} turn(s) fell back to the default `
+        + `model handle (${unknowns.join(", ") || "unknown models"}) — `
+        + "pin handles under Advanced → 2 · Parse if that is wrong");
+    }
+    // O1-03: said where the count is first known. The length comes from the
+    // server (the one the parse counted against). Whether a turn that long
+    // rides in live memory depends on the arrival window, which is settled
+    // at the build — so this says what is certain, and where the count of
+    // turns actually left out is shown.
+    const overlap = overlapNotice(rep.overlapping_chats);
+    if (overlap) warnings.push(overlap);
+    if (rep.details_left) {
+      warnings.push(rep.details_left + (rep.details_left === 1
+        ? " assistant turn still contains a <details> section — read that turn (it may be ordinary text or a reasoning block that was not closed)"
+        : " assistant turns still contain a <details> section — read those turns (they may be ordinary text or a reasoning block that was not closed)"));
+    }
+    if (attachments) {
+      warnings.push(attachments + (attachments === 1
+        ? " attachment was not carried"
+        : " attachments were not carried"));
+    }
+    if (rep.oversize_turns) {
+      const over = Number.isFinite(rep.oversize_chars)
+        ? `over ${Number(rep.oversize_chars).toLocaleString()} characters`
+        : "very long";
+      warnings.push(`${rep.oversize_turns} turn(s) are ${over} — on the `
+        + "small local window a turn that long is kept in the durable record "
+        + "but does not ride in live memory; a bigger arrival window carries "
+        + "longer turns. The pause before move-in says how many were left out");
+    }
+    const warn = warnings.join(" · ") || null;
+    setCardStep("parse", "done",
+      `${rep.kept} turns kept · ${rep.branches_skipped} branches skipped · `
+      + `${drops} dropped${rec} · ${range}${chosen}`, warn);
+    cardMarkRan("parse");
+  } catch (e) {
+    throw new CardStop("parse", e.message, STEP_FIX.parse);
+  }
+}
+
+async function cardRunDonor() {
+  let plan;
+  try {
+    plan = await api(`/stations/${card.name}/donor/provision/plan`, {
+      method: "POST", body: "{}" });
+  } catch (e) {
+    if (e.status === 501) throw new CardStop("donor",
+      "the box side is not wired on this build",
+      "Run the box steps by hand per the runbook "
+      + "(transporter/MOVE_IN_RUNBOOK.md).");
+    throw new CardStop("donor", e.message, STEP_FIX.donor);
+  }
+  try {
+    // Reversible gated step: the phrase comes from the SERVER's own plan.
+    const r = await api(`/stations/${card.name}/donor/provision`, {
+      method: "POST",
+      body: JSON.stringify({ confirm_phrase: plan.confirm_phrase_required }),
+    });
+    setCardStep("donor", "done",
+      `${r.donor_file} · probe torn down: ${r.torn_down ? "yes" : "NO"}`);
+    cardMarkRan("donor");
+    invalidateCardWindowPreview();
+  } catch (e) {
+    throw new CardStop("donor", e.message, cardBoxFix("donor", e.message));
+  }
+}
+
+async function cardRunEmit() {
+  let plan;
+  try {
+    plan = await api(`/stations/${card.name}/emit/plan`, {
+      method: "POST", body: JSON.stringify({}) });
+  } catch (e) {
+    throw new CardStop("emit", e.message, STEP_FIX.emit);
+  }
+  if (!plan.ready) {
+    throw new CardStop("emit",
+      "not ready to build the warm-start:\n— " + (plan.problems || []).join("\n— "),
+      STEP_FIX.emit);
+  }
+  const warn = (plan.warnings || []).join(" · ") || null;
+  try {
+    const r = await api(`/stations/${card.name}/emit/apply`, {
+      method: "POST",
+      body: JSON.stringify({
+        donor_file: plan.donor_file, donor_turns: plan.donor_turns,
+        confirm_phrase: plan.confirm_phrase_required,
+      }),
+    });
+    setCardStep("emit", "done", `sha ${r.out_sha256.slice(0, 12)}…`
+      + (r.history_package ? " · history package written" : ""), warn);
+    cardMarkRan("emit");
+  } catch (e) {
+    throw new CardStop("emit", e.message, STEP_FIX.emit);
+  }
+}
+
+async function cardRunTrust() {
+  try {
+    const r = await api(`/stations/${card.name}/trust-check`, {
+      method: "POST", body: "{}" });
+    if (r.verdict !== "pass") {
+      throw new CardStop("trust", describeBoxResult(r), STEP_FIX.trust);
+    }
+    setCardStep("trust", "done",
+      `smoke ok · throwaway copy deleted · ${r.structural.messages} messages`,
+      r.cleanup_note || null);
+    cardMarkRan("trust");
+  } catch (e) {
+    if (e instanceof CardStop) throw e;
+    if (e.status === 501) throw new CardStop("trust",
+      "the box side is not wired on this build",
+      "Run the box steps by hand per the runbook.");
+    throw new CardStop("trust", e.message, cardBoxFix("trust", e.message));
+  }
+}
+
+async function cardRunRehearse() {
+  try {
+    const r = await api(`/stations/${card.name}/rehearse`, {
+      method: "POST", body: "{}" });
+    if (r.verdict !== "pass") {
+      const failed = Object.entries((r.verify && r.verify.checks) || {})
+        .filter(([, v]) => v === "fail").map(([k]) => k);
+      throw new CardStop("rehearse",
+        "verify table red: " + (failed.join(", ") || describeBoxResult(r)),
+        STEP_FIX.rehearse);
+    }
+    const residueWarn = r.torn_down_0_0 === false
+      ? "The checks passed. The rehearsal copy's memory blocks were not all removed — run the residue report."
+      : null;
+    setCardStep("rehearse", "done",
+      residueWarn
+        ? "verify table all green · throwaway blocks not all removed"
+        : "verify table all green · torn down 0/0",
+      residueWarn);
+    cardMarkRan("rehearse");
+  } catch (e) {
+    if (e instanceof CardStop) throw e;
+    if (e.status === 501) throw new CardStop("rehearse",
+      "the box side is not wired on this build",
+      "Run the box steps by hand per the runbook.");
+    // O1-07: the too-long-history refusal has its own remedy.
+    throw new CardStop("rehearse", e.message,
+      String(e.message || "").includes("history exceeds")
+        ? CEILING_FIX : cardBoxFix("rehearse", e.message));
+  }
+}
+
+/* The ONE pause — the single irreversible moment keeps the typed phrase. */
+async function renderCardPause() {
+  const name = card.name;           // the station this plan and handler belong to
+  // Preparation can change donor facts without either field changing.
+  // Read again even on a resumed run, before exposing the final gate.
+  invalidateCardWindowPreview();
+  await loadCardWindowPreview();
+  let plan;
+  try {
+    plan = await api(`/stations/${name}/movein/plan`, {
+      method: "POST", body: "{}" });
+  } catch (e) {
+    if (e.status === 501) { stopCold("movein",
+      "the box side is not wired on this build",
+      "Run the box steps by hand per the runbook."); return; }
+    stopCold("movein", e.message, moveinRefusalFix(e.message)); return;
+  }
+  if (!plan.ready) {
+    stopCold("movein",
+      "the move-in pre-flight refused:\n— " + (plan.problems || []).join("\n— "),
+      moveinRefusalFix((plan.problems || []).join(" ")));
+    return;
+  }
+  // TM-b honesty: how much of the imported history actually rides live. The
+  // authored count comes from station status (intermediate.turns); fail-open —
+  // without it the pause renders exactly as before.
+  let authoredTurns = null;
+  // F-T2: with the "history package" tier only the newest `window` turns are
+  // imported at all; the older ones are in a station file until someone
+  // places it. Counted here, from the same status read, each time the pause
+  // is drawn.
+  let packagedTurns = 0;
+  try {
+    const st = await api(`/stations/${name}`);
+    if (st && st.intermediate && typeof st.intermediate.turns === "number") {
+      authoredTurns = st.intermediate.turns;
+      const w = st.intermediate.window;
+      if (st.intermediate.remainder === "archival" && typeof w === "number"
+          && w > 0 && authoredTurns > w) {
+        packagedTurns = authoredTurns - w;
+        authoredTurns = w;
+      }
+    }
+  } catch (e) { /* fail-open */ }
+  const panel = $("card-pause");
+  panel.innerHTML = "";
+  const title = document.createElement("p");
+  title.className = "pause-title";
+  title.textContent = "Everything is rehearsed and green. This is the one "
+    + "irreversible step.";
+  const explain = document.createElement("p");
+  explain.style.margin = "0 0 10px";
+  explain.textContent = `Moving in imports the warm-start as ${name}, `
+    + "registers the home, verifies every turn"
+    + (plan.target_model ? ", applies the chosen model" : "")
+    + ", and takes the first restore point. Deliberate and human-led — type "
+    + "the phrase to confirm.";
+  // Target-model wave: the window truth, stated before the gate.
+  const arriving = document.createElement("p");
+  arriving.style.margin = "0 0 10px";
+  const fit = plan.fit || {};
+  const liveMsgs = (typeof fit.live_messages === "number") ? fit.live_messages : null;
+  // O1-03: turns alone (live_messages counts the system message too), and
+  // the long turns the emit left out of the recent stretch. Either one
+  // means the history does NOT all ride live — derived from the plan each
+  // time the pause is drawn; the plan's own warning carries the detail.
+  const liveTurns = (typeof fit.live_turns === "number") ? fit.live_turns : liveMsgs;
+  const leftOut = (typeof fit.long_turns_left_out === "number")
+    ? fit.long_turns_left_out : 0;
+  // Partial = fewer turns ride live than were authored. fit.fits alone cannot
+  // say this: the emit sizes the live tail to fit, so post-emit `fits` reads
+  // true even when older turns already rest in the record — and the Steward
+  // at the pause was never told (found live 2026-07-19: 17 of 34).
+  const counted = (typeof authoredTurns === "number" && authoredTurns > 0
+                   && liveTurns !== null);
+  const partial = (counted && liveTurns < authoredTurns) || leftOut > 0;
+  const restNote = partial
+    ? (counted
+       ? `${liveTurns} of ${authoredTurns} imported turns ride in live memory — `
+       : "Not every imported turn rides in live memory — ")
+      + (leftOut > 0 ? "the others rest" : "the older turns rest")
+      + " in the durable record, reachable with the "
+      + "being's own memory tools."
+    : "";
+  if (plan.target_model) {
+    arriving.textContent = `Arriving on ${plan.target_model}`
+      + " · " + arrivalWindowText(plan)
+      + (liveMsgs !== null ? ` · ${liveMsgs} live messages` : "")
+      + (partial
+         ? ` — ${restNote}`
+         : fit.fits === true
+         ? (packagedTurns
+            ? ` — all ${authoredTurns} imported turns ride in live memory; `
+              + "the older turns were not imported (see below)."
+            : " — the whole imported history rides in live memory.")
+         : fit.fits === false
+         ? " — the live history would NOT all fit; see the warning below."
+         : ".");
+  } else {
+    arriving.textContent = "Arriving on the local default (32K window)."
+      + (partial
+         ? ` ${restNote}`
+         : fit.fits === false
+         ? " The imported history will not all sit in live memory — older "
+           + "turns rest in the durable record, reachable with the being's "
+           + "own memory tools."
+         : "");
+  }
+  const summaryLine = document.createElement("p");
+  summaryLine.textContent = `Summarizer: ${summarizerWords(plan.summarizer)}.`;
+  const warns = (plan.warnings || []).slice();
+  // The parse's overlap count, said here — the existing pause is the
+  // acknowledgment, not a new gate. A reload has no lastParse; the newest
+  // parse report is the same count.
+  const overlap = overlapNotice(cardOverlapCount());
+  if (overlap) warns.push(overlap);
+  if (partial && counted) {
+    warns.push(`Only ${liveTurns} of ${authoredTurns} imported turns ride live `
+      + "on this model — the rest stay in the durable record.");
+  }
+  if (packagedTurns) {
+    warns.push(`${packagedTurns} older turn(s) are NOT imported. They are in `
+      + "the history package (out/history_package.md in this station), and "
+      + name + " cannot reach them until that file is placed in the Memory "
+      + "room — after the move-in, by hand: runbook section 11, \"Settle the "
+      + "home\". Only the newest " + authoredTurns + " turns cross now.");
+  }
+  let warnList = null;
+  if (warns.length) {
+    warnList = document.createElement("ul");
+    warnList.className = "problems";
+    warnList.style.color = "var(--amber)";
+    for (const w of warns) {
+      const li = document.createElement("li");
+      li.textContent = w;
+      warnList.appendChild(li);
+    }
+  }
+  const phraseLine = document.createElement("p");
+  phraseLine.className = "help";
+  phraseLine.style.margin = "0 0 6px";
+  phraseLine.append("type exactly: ");
+  const phraseSpan = document.createElement("span");
+  phraseSpan.className = "hash";
+  phraseSpan.textContent = plan.confirm_phrase_required;
+  phraseLine.appendChild(phraseSpan);
+  const row = document.createElement("div");
+  row.className = "pause-confirm";
+  const inWrap = document.createElement("div");
+  const input = document.createElement("input");
+  input.type = "text";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.style.fontFamily = "var(--mono)";
+  input.style.fontSize = "16.5px";
+  input.setAttribute("aria-label",
+    "Type the move-in confirmation phrase exactly");
+  inWrap.appendChild(input);
+  const btnWrap = document.createElement("div");
+  btnWrap.className = "narrow";
+  const btn = document.createElement("button");
+  btn.className = "btn danger";
+  btn.textContent = `Move ${name} in`;
+  btn.disabled = true;
+  btnWrap.appendChild(btn);
+  row.append(inWrap, btnWrap);
+  panel.append(title, explain, arriving, summaryLine);
+  if (warnList) panel.append(warnList);
+  panel.append(phraseLine, row);
+  panel.classList.remove("hidden");
+  input.focus();
+
+  input.oninput = () => {
+    btn.disabled = input.value !== plan.confirm_phrase_required;
+  };
+  btn.onclick = async () => {
+    if (card.running || panel.classList.contains("hidden")
+        || input.value !== plan.confirm_phrase_required) return;
+    card.running = true;
+    cancelCardAdoption();
+    cardLockControls();
+    btn.disabled = true;
+    input.disabled = true;
+    panel.classList.add("hidden");
+    setCardStep("movein", "running", "");
+    startElapsed("movein");
+    try {
+      const r = await api(`/stations/${name}/movein/apply`, {
+        method: "POST",
+        body: JSON.stringify({ confirm_phrase: input.value }),
+      });
+      stopElapsed();
+      await finishMoveinApply(r);
+    } catch (e) {
+      stopElapsed();
+      stopCold("movein", e.message, moveinRefusalFix(e.message));
+    } finally {
+      card.running = false;
+      cardLockControls();
+    }
+  };
+}
+
+function presentMoveinResult(r) {
+  if (r.report_written === false) {
+    const digest = describeBoxResult(r);
+    const kept = homeKeptLine(true, r);
+    const keptBit = kept ? " " + kept : "";
+    if (r.verdict === "pass") {
+      setCardStep("movein", "done", digest + keptBit);
+      renderCardHome(digest + keptBit);
+    } else {
+      setCardStep("movein", "stopped", digest);
+      stopCold("movein", digest, verdictFixText(r) + keptBit, false);
+    }
+  } else if (r.verdict === "pass") {
+    setCardStep("movein", "done", describeBoxResult(r));
+    renderCardHome(describeBoxResult(r));
+  } else {
+    setCardStep("movein", "stopped", describeBoxResult(r));
+    stopCold("movein", describeBoxResult(r), verdictFixText(r),
+             !homeKeptLine(true, r));
+  }
+}
+
+/* A status read after a finished arrival must not replace that arrival. */
+async function finishMoveinApply(r) {
+  presentMoveinResult(r);
+  try {
+    await refreshStatus();
+  } catch (e) {
+    const info = card.steps.movein || { state: "done", note: "" };
+    setCardStep("movein", info.state, info.note,
+      "The station status could not be refreshed. The arrival result above still stands.");
+  }
+}
+
+/* Map a fail verdict to the runbook table's sentences, in reason order. */
+function verdictFixText(r) {
+  const parts = String(r.verdict_reason || "").split("+").filter(Boolean);
+  if (parts.includes("import-checks-failed") && VERDICT_FIX["import-checks-failed"])
+    return VERDICT_FIX["import-checks-failed"];
+  const out = [];
+  for (const p of parts) {
+    if (VERDICT_FIX[p]) out.push(VERDICT_FIX[p]);
+  }
+  const reason = r.restore_point && r.restore_point.reason;
+  if (reason) {
+    const key = Object.keys(RESTORE_FIX).find(k => reason.startsWith(k));
+    if (key) out.push(RESTORE_FIX[key]);
+  }
+  return out.join(" ") || STEP_FIX.movein;
+}
+
+/* ── target model — the model the being will LIVE on ──────────────────── */
+/* One dropdown, saved as light station config (target_model.json). Emit
+   sizes the live history for it; move-in applies it via the proven WBC
+   sequence before the first restore point. Empty = the local default,
+   end-to-end today's behavior. */
+let modelOptions = null;   // /api/models payload (the Lounge's curated list)
+let modelOptionsReady = Promise.resolve();   // set at boot: the list has loaded
+const SUMMARIZER_DEFAULT_OPTION = "Leave as it is (Letta chooses)";
+const LOCAL_DEFAULT_OPTION = "Local default — mistral-small (32K window)";
+
+/* What the station HOLDS, and whether the Steward has seen it (2026-10-09).
+   The selector is the Steward's choice only after the page has loaded the
+   station's saved setting into it AND he has changed it. Until then it is a
+   display of what the station holds, and nothing it shows is written back:
+   an untouched selector never overwrites — and never deletes — a saved
+   model. (The saved model was once loaded only on a resume chip or a
+   #station= link; a TYPED name left the selector at "Local default", and
+   the run then deleted the saved model and its window without a word.) */
+const cardSaved = {
+  shownFor: null,    // the station whose saved setting the controls show
+  saved: null,       // {handle, window} as last read for that station
+  touched: false,    // the Steward changed a control since that load
+  seq: 0,            // drops the answer for a name that has since changed
+  timer: null,
+};
+const CARD_ADOPT_DELAY_MS = 400;
+
+function savedFrom(t) {
+  return { handle: (t && t.target_model) || null,
+           window: (t && typeof t.window === "number") ? t.window : null,
+           summarizer: (t && t.summarizer) || null };
+}
+
+/* The station's saved model and window in plain words — one phrasing for
+   every place the card names a station (the line under the name, the
+   resume chips, the "Station ready" row, a stop). */
+function modelLabel(handle) {
+  const models = modelOptions ? [...(modelOptions.api_models || []),
+                               ...(modelOptions.local_models || [])] : [];
+  return (models.find(m => m.value === handle) || {}).label || "chosen model (currently unavailable)";
+}
+
+function summarizerWords(handle) {
+  return handle ? modelLabel(handle) : "leave as it is (Letta chooses)";
+}
+
+function savedTargetWords(saved) {
+  const model = (!saved || !saved.handle) ? "no saved model (the local default)"
+    : `saved model ${saved.handle} · `
+      + (saved.window ? `window ${saved.window.toLocaleString()} tokens`
+                      : "the derived window");
+  return model + (saved && saved.summarizer
+                 ? ` · summarizer ${summarizerWords(saved.summarizer)}` : "");
+}
+
+/* The model and window the two controls hold right now (window null = the
+   field empty, or not a whole number — cardApplyTarget refuses the latter). */
+function cardChoiceNow() {
+  const handle = $("card-target").value || null;
+  const w = readCardWindow();
+  const held = cardHeldUnshown();      // its window is the one saved with it
+  return { handle,
+           window: held ? held.window
+                 : (handle && w.state === "ok") ? w.value : null,
+           summarizer: $("card-summarizer").value || null };
+}
+
+function sameChoice(a, b) {
+  return a.handle === b.handle && a.window === b.window
+    && (a.summarizer || null) === (b.summarizer || null);
+}
+
+/* The window that goes with `handle` on the station the controls show: the
+   one saved WITH that model, else none (a window belongs to its model). */
+function savedWindowFor(handle) {
+  const s = cardSaved.saved;
+  return (handle && s && s.handle === handle && s.window)
+    ? String(s.window) : "";
+}
+
+/* One extra, selected-for-the-station option per selector for a saved model
+   the loaded menu does not carry (replaced when another station is shown). */
+const cardExtraOptions = { target: null, summarizer: null };
+function modelListed(handle) {
+  return !!modelOptions && [...(modelOptions.api_models || []),
+    ...(modelOptions.local_models || [])].some(m => m.value === handle);
+}
+function setUnavailableOption(key, sel, handle, label) {
+  const old = cardExtraOptions[key];
+  if (old) { old.remove(); cardExtraOptions[key] = null; }
+  if (!handle || modelListed(handle)) return;
+  const opt = document.createElement("option");
+  opt.value = handle;
+  opt.textContent = label;
+  sel.appendChild(opt);
+  cardExtraOptions[key] = opt;
+}
+
+/* Put what `name` holds into the selector and the window field; from here
+   they are a display of the station until the Steward changes one. */
+function showSavedInCard(name, saved, { resetChoice = false } = {}) {
+  // Background adoption cannot erase a newer user choice. The run can
+  // explicitly replace an unseen choice, then stop for the Steward to look.
+  if (cardSaved.touched && !resetChoice) return;
+  // A saved choice remains visible, and selected, even if its menu entry is
+  // unavailable — so no control ever stands empty for a model the station
+  // still holds (an empty model selector means "Local default").
+  setUnavailableOption("target", $("card-target"), saved.handle,
+                       `${saved.handle} — saved, not on the list now`);
+  setUnavailableOption("summarizer", $("card-summarizer"), saved.summarizer,
+                       modelLabel(saved.summarizer));
+  $("card-target").value = saved.handle || "";
+  const summarySel = $("card-summarizer");
+  summarySel.value = saved.summarizer || "";
+  cardSaved.shownFor = name;
+  cardSaved.saved = saved;
+  if (resetChoice) cardSaved.touched = false;
+  $("card-window").value = savedWindowFor($("card-target").value);
+  cardTargetNote();
+  renderCardNameHint();
+  refreshCardWindow();
+}
+
+/* The controls were showing another station's saved setting. If the Steward
+   never changed them, they were never his choice: back to the default. */
+function releaseCardAdoption() {
+  const untouched = !cardSaved.touched;
+  cardSaved.shownFor = null;
+  cardSaved.saved = null;
+  const extra = cardExtraOptions.target;
+  const onExtra = !!extra && $("card-target").value === extra.value;
+  if (untouched) {
+    $("card-target").value = "";
+    $("card-window").value = "";
+    $("card-summarizer").value = "";
+  } else if (onExtra) {          // the other station's model was never his pick
+    $("card-target").value = "";
+    $("card-window").value = "";
+  }
+  setUnavailableOption("target", $("card-target"), null);
+  if (untouched) setUnavailableOption("summarizer", $("card-summarizer"), null);
+  if (untouched || onExtra) cardTargetNote();
+}
+
+/* Load what an existing station holds into the selector — the ONE path every
+   adoption takes: a resume chip, a #station= link, a typed name. (The run
+   itself is the last guard: cardApplyTarget.) True when the station exists. */
+function cardSelectionCurrent(name, seq) {
+  return seq === cardSaved.seq && !card.running
+    && card.name === name && state.being === name
+    && ($("card-name").value || "").trim() === name;
+}
+
+async function adoptCardStation(name, seq) {
+  if (!cardSelectionCurrent(name, seq)) return false;
+  clearTimeout(cardSaved.timer);
+  let t = null;
+  try { t = await api(`/stations/${name}/target-model`); }
+  catch (e) { /* no such station yet, or unreadable — nothing to show */ }
+  await modelOptionsReady;          // the selector must know its options first
+  if (!cardSelectionCurrent(name, seq)) return false;
+  // A choice made before adopting this station is replaced deliberately;
+  // a choice made after the read started invalidated its sequence above.
+  // A typed name the chips do not list yet: the read is what says the
+  // station exists. A partial never gets here with a station behind it.
+  if (t && hasCardPicks() && picksFor && name !== picksFor) clearCardPicks();
+  if (t) showSavedInCard(name, savedFrom(t), { resetChoice: true });
+  renderCardNameHint();
+  return !!t;
+}
+
+function cancelCardAdoption() {
+  clearTimeout(cardSaved.timer);
+  cardSaved.timer = null;
+  ++cardSaved.seq;
+}
+
+function scheduleCardAdoption() {
+  if (card.running) return;
+  clearTimeout(cardSaved.timer);
+  ++cardSaved.seq;                  // any read on its way is for an old name
+  const name = ($("card-name").value || "").trim();
+  if (cardSaved.shownFor && cardSaved.shownFor !== name) releaseCardAdoption();
+  renderCardNameHint();
+  refreshCardWindow();              // the window is asked about per station
+  if (BEING_NAME_RE.test(name) && cardSaved.shownFor !== name) {
+    const seq = cardSaved.seq;
+    cardSaved.timer = setTimeout(() => { adoptCardStation(name, seq); },
+                                 CARD_ADOPT_DELAY_MS);
+  }
+}
+
+function renderCardNameHint() {
+  const name = ($("card-name").value || "").trim();
+  $("card-name-hint").textContent = (name && !BEING_NAME_RE.test(name))
+    ? "lowercase letters, digits, hyphens; up to 40 characters"
+    : (name && cardSaved.shownFor === name)
+    ? `Existing station — ${savedTargetWords(cardSaved.saved)}.`
+    : "";
+}
+
+function cardStationNote() {
+  return "station: " + card.name
+    + (cardSaved.shownFor === card.name
+       ? " · " + savedTargetWords(cardSaved.saved) : "");
+}
+
+/* ── arrival window — an optional whole number beside the model ───────── */
+/* The window to live at on the chosen model, saved WITH it. Empty = the
+   derived window. The page does NO window arithmetic: every number, every
+   refusal and every warning under the field is the server's own answer to
+   GET …/target-model?handle=&window= — the plan's helpers — so the field
+   cannot disagree with the plan the pause shows. The page only checks that
+   what was typed is a whole number before asking or sending it. */
+const cardWin = {
+  seq: 0,            // drops the answer to a question that has been replaced
+  timer: null,
+  asking: null,      // the question on its way (its key), or null
+  key: null,         // "<station>|<handle>|<window>" the answer below is for
+  preview: null,     // the server's answer for exactly that key (null: none)
+  derivedKey: null,  // "<station>|<handle>" the derived window below is for
+  derived: null,
+};
+const CARD_PREVIEW_DELAY_MS = 350;
+const WINDOW_OFF_HINT =
+  "The local default keeps its 32K window. Choose a model to set one.";
+const WINDOW_NOT_WHOLE = "Whole numbers only — for example 110000.";
+const WINDOW_REFUSED = "Refused:";     // the label before a refusal
+const WINDOW_WARNED = "Warning:";      // the label before a warning
+
+/* What the field holds: empty, a whole number (plain digits, or grouped
+   with commas the way the page prints them), or neither. The raw text is
+   judged — never a browser's own number parsing, which reads a mistyped
+   value as empty. */
+function readCardWindow() {
+  const raw = ($("card-window").value || "").trim();
+  if (!raw) return { state: "empty", value: null, raw };
+  if (/^\d+$/.test(raw) || /^\d{1,3}(,\d{3})+$/.test(raw)) {
+    const n = Number(raw.replace(/,/g, ""));
+    if (Number.isSafeInteger(n)) return { state: "ok", value: n, raw };
+  }
+  return { state: "bad", value: null, raw };
+}
+
+/* The question the controls pose right now, or null when there is none to
+   ask (no model chosen, no station name yet, or not a whole number). */
+function cardWindowAsk() {
+  const name = ($("card-name").value || "").trim();
+  const handle = $("card-target").value;
+  const w = readCardWindow();
+  if (!handle || cardHeldUnshown() || w.state === "bad"
+      || !BEING_NAME_RE.test(name)) return null;
+  const win = (w.state === "ok") ? w.value : null;
+  return { name, handle, window: win,
+           key: `${name}|${handle}|${win === null ? "" : win}` };
+}
+
+/* The server's answer for exactly what the controls hold now, else null. */
+function currentCardPreview() {
+  const ask = cardWindowAsk();
+  return (ask && cardWin.key === ask.key) ? cardWin.preview : null;
+}
+
+/* True while what is typed cannot be saved: not a whole number, or the
+   server has already said it would refuse this window. */
+function cardWindowBlocked() {
+  if (!$("card-target").value || cardHeldUnshown()) return false;
+  const w = readCardWindow();
+  if (w.state === "bad") return true;
+  const pv = currentCardPreview();
+  return !!(w.state === "ok" && pv && pv.refusal);
+}
+
+function renderCardWindow() {
+  const input = $("card-window");
+  const handle = $("card-target").value;
+  // Each line is a plain-word label, then the sentence — the label says
+  // what kind of line it is without relying on its colour.
+  const say = (id, label, lines) => {
+    const el = $(id);
+    el.textContent = "";
+    for (const text of lines) {
+      const li = document.createElement("li");
+      const tag = document.createElement("strong");
+      tag.textContent = label;
+      li.append(tag, " " + text);
+      el.appendChild(li);
+    }
+    el.classList.toggle("hidden", !lines.length);
+  };
+  const held = cardHeldUnshown();
+  if (!handle || held) {           // a window belongs to a chosen model
+    input.value = "";
+    input.disabled = true;
+    input.placeholder = "";
+    $("card-window-hint").textContent = !held ? WINDOW_OFF_HINT
+      : held.window
+      ? `The saved window stays as it is: ${held.window.toLocaleString()} `
+        + "tokens."
+      : "The saved model keeps its derived window.";
+    say("card-window-refusal", WINDOW_REFUSED, []);
+    say("card-window-warnings", WINDOW_WARNED, []);
+    return;
+  }
+  input.disabled = card.running;
+  const w = readCardWindow();
+  const ask = cardWindowAsk();
+  const pv = currentCardPreview();
+  // The derived window belongs to the station and the model, whatever is
+  // typed — it stays on show while a number is being corrected.
+  const name = ($("card-name").value || "").trim();
+  const derived = (cardWin.derivedKey === `${name}|${handle}`)
+    ? cardWin.derived : null;
+  const n = (x) => x.toLocaleString();
+  input.placeholder = derived ? n(derived) : "";
+  const leaveEmpty = derived
+    ? `Leave empty for the derived window: ${n(derived)} tokens.`
+    : "Leave empty for the derived window.";
+  let hint = leaveEmpty;
+  let refusal = [];
+  if (w.state === "bad") {
+    refusal = [WINDOW_NOT_WHOLE];
+  } else if (pv && pv.refusal) {
+    refusal = [pv.refusal];          // the PUT's own sentence
+  } else if (w.state === "ok") {
+    if (pv) {
+      hint = pv.arrival_window
+        ? `Window at arrival: ${n(pv.arrival_window)} tokens.`
+          + (derived ? ` The derived window is ${n(derived)}.` : "")
+        : "Window at arrival: not known just now.";
+    } else if (ask && cardWin.asking === ask.key) {
+      hint = "Window at arrival: checking…";
+    }
+  }
+  if (pv && pv.provisional && w.state !== "bad" && !pv.refusal)
+    hint = pv.provisional_reason;
+  $("card-window-hint").textContent = hint;
+  say("card-window-refusal", WINDOW_REFUSED, refusal);
+  // The plan's own sentences (never a refusal): the "arrives as" note, the
+  // overrun warning, or that the registry could not be read.
+  say("card-window-warnings", WINDOW_WARNED,
+      (pv && !pv.refusal && w.state !== "bad") ? (pv.warnings || []) : []);
+}
+
+/* Show the field as it stands now, and ask the server about it if this
+   exact question has not been answered yet. */
+function refreshCardWindow() {
+  clearTimeout(cardWin.timer);
+  const ask = cardWindowAsk();
+  if (ask && ask.key !== cardWin.key) {
+    cardWin.asking = ask.key;
+    cardWin.timer = setTimeout(loadCardWindowPreview, CARD_PREVIEW_DELAY_MS);
+  } else {
+    cardWin.asking = null;
+  }
+  renderCardWindow();
+  cardSyncButton();
+}
+
+function invalidateCardWindowPreview() {
+  clearTimeout(cardWin.timer);
+  ++cardWin.seq;                    // discard any answer from the old donor
+  cardWin.key = cardWin.preview = cardWin.asking = null;
+  cardWin.derivedKey = cardWin.derived = null;
+  renderCardWindow();
+}
+
+async function loadCardWindowPreview() {
+  const ask = cardWindowAsk();
+  if (!ask) { cardWin.asking = null; renderCardWindow(); return; }
+  const seq = ++cardWin.seq;
+  let pv = null;
+  try {
+    const q = "?handle=" + encodeURIComponent(ask.handle)
+      + (ask.window !== null ? "&window=" + ask.window : "");
+    pv = (await api(`/stations/${ask.name}/target-model${q}`)).preview || null;
+  } catch (e) { /* the page claims nothing it was not told */ }
+  if (seq !== cardWin.seq) return;             // a newer question is out
+  const now = cardWindowAsk();
+  if (now && now.key === ask.key) {
+    cardWin.asking = null;
+    cardWin.key = ask.key;
+    cardWin.preview = pv;
+    if (pv && typeof pv.derived_window === "number") {
+      cardWin.derivedKey = `${ask.name}|${ask.handle}`;
+      cardWin.derived = pv.derived_window;
+    }
+  }
+  renderCardWindow();
+  cardSyncButton();
+}
+
+async function loadModelOptions() {
+  const sel = $("card-target");
+  sel.innerHTML = `<option value="">${esc(LOCAL_DEFAULT_OPTION)}</option>`;
+  const summarySel = $("card-summarizer");
+  summarySel.innerHTML = `<option value="">${esc(SUMMARIZER_DEFAULT_OPTION)}</option>`;
+  try {
+    const r = await fetch("/api/models");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    modelOptions = await r.json();
+  } catch (e) {
+    modelOptions = null;
+    $("card-target-note").textContent =
+      "model list unavailable — the being would arrive on the local default";
+    renderCardWindow();
+    return;
+  }
+  const group = (label, items) => (items && items.length)
+    ? `<optgroup label="${esc(label)}">` + items.map(m =>
+        `<option value="${esc(m.value)}">${esc(m.label)}</option>`).join("")
+      + `</optgroup>` : "";
+  sel.innerHTML =
+    `<option value="">${esc(LOCAL_DEFAULT_OPTION)}</option>`
+    + group("API models — big window; the whole history stays in mind",
+            modelOptions.api_models)
+    + group("Local models — private and free · Ollama: 32K window · "
+            + "llama.cpp: its served window less room for the reply",
+            modelOptions.local_models);
+  summarySel.innerHTML = `<option value="">${esc(SUMMARIZER_DEFAULT_OPTION)}</option>`
+    + group("API models", modelOptions.api_models)
+    + group("Local models", modelOptions.local_models);
+  // Only the Steward's own change makes the controls his choice. A window
+  // belongs to the model it was chosen for: a change of model starts from
+  // that model's derived window — or, back on the station's saved model,
+  // from the window saved with it.
+  sel.onchange = () => {
+    cancelCardAdoption();
+    cardSaved.touched = true;
+    $("card-window").value = savedWindowFor(sel.value);
+    cardTargetNote();
+    refreshCardWindow();
+    withdrawCardPause();
+  };
+  cardTargetNote();
+  renderCardWindow();
+}
+
+/* The station's saved setting when the selector CANNOT show its model (it
+   left the list, or the list did not load) and the Steward has not chosen
+   another — else null. That setting stays as it is unless he picks one. */
+function cardHeldUnshown() {
+  const s = cardSaved.saved;
+  const extra = cardExtraOptions.target;
+  // The selector stands on the placeholder for the saved model: the model
+  // and window are still the station's own, whatever else was edited.
+  return (cardSaved.shownFor && s && s.handle && extra
+          && !modelListed(s.handle)
+          && $("card-target").value === s.handle) ? s : null;
+}
+
+function cardTargetNote() {
+  const v = $("card-target").value;
+  const held = cardHeldUnshown();
+  if (held) {
+    $("card-target-note").textContent = modelOptions
+      ? `saved target '${held.handle}' is no longer on the curated list — `
+        + "pick again"
+      : `model list unavailable — the saved model ${held.handle} stays as `
+        + "it is";
+    return;
+  }
+  const isApi = !!v && (modelOptions && modelOptions.api_models || [])
+    .some(m => m.value === v);
+  $("card-target-note").textContent = !v
+    ? "Private and free — but a 32K window holds only part of a 20–50-turn "
+      + "history live; older imported turns rest in the record."
+    : isApi
+    ? "Leave Window (tokens) empty for the derived window, or choose a window "
+      + "for arrival."
+    // Two kinds of local body (model_swap.is_llamacpp_handle): a llama.cpp
+    // server holds its served window less reply room; Ollama holds 32K.
+    : v.startsWith("openai-proxy/")
+    ? "A llama.cpp body lives at its served window less room for the reply "
+      + "(e.g. 118,000 on a 128K server, 249,000 on a 256K one), so a "
+      + "20–50-turn history can ride in live memory."
+    : "An Ollama model lives at the 32K default window — older imported "
+      + "turns rest in the record, not live memory.";
+}
+
+/* The run's own step: show what the station holds, and save the two controls
+   ONLY when they are the Steward's deliberate choice for this station.
+
+     a station made in this run   holds nothing — the controls are his choice
+     shown, and he changed one    save the change: a PUT (the window sent
+                                  WITH the model; an empty field sends none,
+                                  which removes a saved window), or a DELETE
+                                  when he chose "Local default"
+     shown, untouched             nothing to save; re-read and show it
+     not shown, untouched         show it now, save nothing, go on
+     not shown, but he had picked stop: show what the station holds, change
+       something himself          nothing — he looks, then presses again
+
+   So a saved model and window are never overwritten or deleted by controls
+   that were merely never loaded. Nothing after this step is irreversible
+   before the one pause, which states the arrival model and window again. */
+async function cardApplyTarget(stationIsNew) {
+  await modelOptionsReady;
+  const name = card.name;
+  let saved = { handle: null, window: null };
+  if (!stationIsNew) {
+    try {
+      saved = savedFrom(await api(`/stations/${name}/target-model`));
+    } catch (e) {
+      throw new CardStop("station",
+        "the station's saved model could not be read: " + e.message,
+        "Nothing was changed. Check that the Hearth server is running, then "
+        + "press the button again.");
+    }
+  }
+  const shown = stationIsNew || cardSaved.shownFor === name;
+  if (stationIsNew) {
+    cardSaved.shownFor = name;
+    cardSaved.saved = saved;
+    renderCardNameHint();
+  } else if (!shown || !cardSaved.touched) {
+    const before = cardChoiceNow();
+    const hadChosen = cardSaved.touched;
+    showSavedInCard(name, saved, { resetChoice: true });
+    if (!shown && hadChosen && !sameChoice(before, cardChoiceNow())) {
+      throw new CardStop("station",
+        `the station ${name} already holds a saved choice — `
+        + `${savedTargetWords(saved)} — and it is now shown above`,
+        "Nothing was changed. Check the model and the window shown above, "
+        + "change them if you wish, then press the button again.");
+    }
+    return;
+  }
+  const want = $("card-target").value || null;
+  const typed = readCardWindow();
+  const heldModel = cardHeldUnshown();   // saved model the menu cannot show
+  if (want && !heldModel && typed.state === "bad") {
+    throw new CardStop("station",
+      `Window (tokens) is not a whole number: ${typed.raw}`,
+      "Nothing was saved. Type a whole number such as 110000, or clear the "
+      + "field for the derived window, then press the button again.");
+  }
+  // Still on the saved model: its saved window goes with it. A summarizer
+  // edit alone never turns into "Local default"; if the server will not take
+  // that model any more it says so below and nothing changes.
+  const wantWindow = heldModel ? heldModel.window
+    : (want && typed.state === "ok") ? typed.value : null;
+  const wantSummarizer = $("card-summarizer").value || null;
+  const choice = { handle: want, window: wantWindow, summarizer: wantSummarizer };
+  if (sameChoice(choice, saved)) return;
+  // The write may commit even if its acknowledgement is lost. Keep the
+  // shaping obligation before the first await, not only after success.
+  cardMarkRan("target");
+  try {
+    if (want || wantSummarizer) {
+      // The window goes WITH the model; an empty field sends none.
+      const body = { handle: want };
+      if (wantWindow !== null) body.window = wantWindow;
+      if (wantSummarizer) body.summarizer = wantSummarizer;
+      await api(`/stations/${name}/target-model`, {
+        method: "PUT", body: JSON.stringify(body) });
+    } else {
+      await api(`/stations/${name}/target-model`, { method: "DELETE" });
+    }
+  } catch (e) {
+    let reconciled = null;
+    try {
+      reconciled = savedFrom(await api(`/stations/${name}/target-model`));
+      cardSaved.saved = reconciled;
+      cardSaved.touched = !sameChoice(reconciled, choice);
+      renderCardNameHint();
+    } catch (readError) { /* keep the requested choice and shaping obligation */ }
+    throw new CardStop("station",
+      "the target save was not acknowledged: " + e.message,
+      reconciled
+        ? `The station now holds ${savedTargetWords(reconciled)}. Check the `
+          + "choice above, then press the button again to finish preparation."
+        : "The save may have completed, but the station could not be read back. "
+          + "Check that the Hearth server is running, then press the button again.");
+  }
+  // What the controls show is now what the station holds.
+  cardSaved.saved = choice;
+  cardSaved.touched = false;
+  renderCardNameHint();
+}
+
+/* ── the run loop ──────────────────────────────────────────────────────── */
+const CARD_RUNNERS = {
+  station: cardRunStation, source: cardRunSource, parse: cardRunParse,
+  donor: cardRunDonor, emit: cardRunEmit, trust: cardRunTrust,
+  rehearse: cardRunRehearse,
+};
+// A step that re-ran forces everything after it to re-run (staleness).
+const CARD_DOWNSTREAM = {
+  source: ["parse", "emit", "trust", "rehearse"],
+  parse: ["emit", "trust", "rehearse"],
+  donor: ["emit", "trust", "rehearse"],
+  emit: ["trust", "rehearse"],
+  // target: not a card row, but a changed choice re-sizes the live history —
+  // the warm-start and everything proven against it must re-run.
+  target: ["emit", "trust", "rehearse"],
+};
+
+// Resume from durable facts too: page memory cannot remember a save followed
+// by a reload. Ask the existing emit plan for its current target and budget —
+// and whether the warm-start was built from the history and identity blocks
+// the station holds now (a parse or a block save under Advanced, in any tab,
+// makes it stale; the server works that out, nothing is remembered here).
+async function cardReconcileEmit() {
+  if ((card.steps.emit || {}).state !== "done"
+      || (card.steps.movein || {}).state === "done") return;
+  const plan = await api(`/stations/${card.name}/emit/plan`, {
+    method: "POST", body: "{}" });
+  const emitted = plan.latest_emit;
+  if (!emitted || emitted.target_model !== plan.target_model
+      || emitted.live_budget_tokens !== plan.live_budget_tokens
+      || plan.warmstart_stale) {
+    for (const step of ["emit", "trust", "rehearse"]) {
+      card.steps[step] = { state: "todo", note: "" };
+    }
+  }
+}
+
+function cardLockControls() {
+  $("card-name").disabled = card.running;
+  $("card-target").disabled = card.running;
+  $("card-summarizer").disabled = card.running;
+  for (const chip of $("card-resume-chips").children) chip.disabled = card.running;
+  renderCardWindow();
+  cardSyncButton();
+}
+
+async function runCard() {
+  if (card.running || !card.name) return;
+  card.running = true;
+  cancelCardAdoption();             // before the run's authoritative read
+  cardLockControls();
+  $("btn-home").disabled = true;
+  $("card-stop").classList.add("hidden");
+  $("card-pause").classList.add("hidden");
+  $("card-home").classList.add("hidden");
+  try {
+    const stationIsNew = await cardRunStation();
+    await refreshStatus();
+    await cardWaitWhileBusy();
+    // Show what the station holds; save the selector only when it is the
+    // Steward's deliberate choice — before shaping anything.
+    await cardApplyTarget(stationIsNew);
+    await refreshStatus();
+    deriveCardSteps();
+    await cardReconcileEmit();
+    // Force re-runs downstream of anything run in THIS session — unless the
+    // downstream step has itself run since (cardMarkRan).
+    for (const ran of card.ranThisSession) {
+      for (const dep of CARD_DOWNSTREAM[ran] || []) {
+        const ranSince = card.ranThisSession.has(dep)
+          && card.ranAt[dep] > card.ranAt[ran];
+        if ((card.steps[dep] || {}).state === "done" && !ranSince) {
+          card.steps[dep] = { state: "todo", note: "" };
+        }
+      }
+    }
+    card.steps.station = { state: "done", note: cardStationNote() };
+    renderCardRows();
+    const shown = applyMoveinResume();
+    if (shown.panel === "home" || shown.panel === "stop"
+        || shown.panel === "wait") {
+      return;
+    }
+    let cardSaid = false;   // this run only — never kept between presses
+    for (const step of ["source", "parse", "donor", "emit", "trust",
+                        "rehearse"]) {
+      // O1-02: a picked file always goes through the source step, even when
+      // the station already holds an export — that step compares the two.
+      if ((card.steps[step] || {}).state === "done"
+          && !(step === "source" && card.file)) continue;
+      // O1-07: said here, before the donor and the rehearsal are spent.
+      if (step !== "source" && step !== "parse") cardCeilingCheck();
+      // O1-08: said once, before the first step of this run that loads a
+      // local model on the graphics card.
+      if (!cardSaid && (step === "donor" || step === "trust"
+                        || step === "rehearse")) {
+        cardSaid = true;
+        await cardLocalModelCheck(step);
+      }
+      setCardStep(step, "running", "");
+      startElapsed(step);
+      await CARD_RUNNERS[step]();
+      stopElapsed();
+      await refreshStatus();
+    }
+    await renderCardPause();
+  } catch (e) {
+    stopElapsed();
+    if (e instanceof CardStop) {
+      stopCold(e.step, e.said, e.fix);
+    } else {
+      const running = Object.entries(card.steps).find(
+        ([, v]) => v.state === "running");
+      stopCold(running ? running[0] : "station", e.message || String(e),
+        "Unexpected — check that the Hearth server is running, then press "
+        + "the button again.");
+    }
+    try { await refreshStatus(); } catch (e2) { /* keep the panel */ }
+  } finally {
+    card.running = false;
+    cardLockControls();
+  }
+}
+
+/* ── card inputs + resume boot ─────────────────────────────────────────── */
+function cardNameValid() {
+  return BEING_NAME_RE.test(($("card-name").value || "").trim());
+}
+
+function cardSyncButton() {
+  const name = ($("card-name").value || "").trim();
+  const ok = BEING_NAME_RE.test(name);
+  // Off too while the window typed cannot be saved (the line under the
+  // field says why).
+  $("btn-home").disabled = !ok || card.running || cardWindowBlocked();
+  $("btn-home").textContent = ok ? `Bring ${name} home` : "Bring home";
+  renderCardNameHint();
+}
+
+$("card-summarizer").onchange = () => {
+  cancelCardAdoption();
+  cardSaved.touched = true;
+  withdrawCardPause("summarizer");
+};
+
+$("card-window").oninput = () => {
+  cancelCardAdoption();
+  cardSaved.touched = true;         // the Steward's own change
+  refreshCardWindow();
+  withdrawCardPause();
+};
+
+/* The pause states the arrival for what the station HOLDS. Once the Steward
+   changes the model or the window, the controls show something the station
+   does not hold yet — so the typed-phrase gate is taken away until he
+   presses the button again, which saves the change, re-shapes the
+   warm-start and states the arrival afresh. A move-in can therefore never
+   cross on a saved setting the controls no longer show. */
+function withdrawCardPause(changed = "model or window") {
+  const pause = $("card-pause");
+  if (card.running || pause.classList.contains("hidden")) return;
+  pause.classList.add("hidden");
+  pause.innerHTML = "";             // the phrase box and its button go too
+  setCardStep("movein", "todo", `the ${changed} was changed — press `
+    + `"Bring ${card.name} home" again`);
+}
+
+/* Which station the Advanced file and chat picks belong to. A partial
+   retype of the card name must not forget them; only a different station
+   that already exists does. */
+let picksFor = null;
+
+function hasCardPicks() {
+  return !!(state.sourceFile || state.chats || state.lastParse || state.plan
+    || (state.chatsChecked && state.chatsChecked.size));
+}
+
+function clearCardPicks() {
+  state.sourceFile = null;
+  state.provider = null;
+  state.chats = null;
+  state.chatsChecked = new Set();
+  state.lastParse = null;
+  state.plan = null;
+  $("chats-panel").classList.add("hidden");
+  $("btn-parse").disabled = true;
+  picksFor = null;
+}
+
+function stationListed(name) {
+  if (!name || !BEING_NAME_RE.test(name)) return false;
+  const needle = "resume: " + name + " (";
+  for (const chip of $("card-resume-chips").children) {
+    if (String(chip.textContent || "").startsWith(needle)) return true;
+  }
+  const mark = 'class="card-title">' + name + "<";
+  for (const el of $("stations-grid").children) {
+    if (String(el.innerHTML || "").includes(mark)) return true;
+  }
+  return cardSaved.shownFor === name;
+}
+
+function selectCardStation(name) {
+  if (card.running) {
+    $("card-name").value = card.name;
+    return false;
+  }
+  if (name !== card.name) {
+    if (hasCardPicks() && picksFor == null && card.name) picksFor = card.name;
+    withdrawCardPause("station");
+    card.ranThisSession.clear();
+    card.ranAt = {};
+    // A partial or mistyped name is not another station. Clear the previous
+    // station's file and chat picks only when this name is a different one
+    // that already exists.
+    if (stationListed(name) && picksFor && name !== picksFor) clearCardPicks();
+  }
+  card.name = name;
+  state.being = BEING_NAME_RE.test(name) ? name : null;
+  $("card-name").value = name;
+  cardSyncButton();
+  if (BEING_NAME_RE.test(name)) {
+    history.replaceState(null, "", "#station=" + encodeURIComponent(name));
+  }
+  // A typed name adopts an existing station exactly as its chip would.
+  scheduleCardAdoption();
+  return true;
+}
+
+$("card-name").oninput = () => {
+  selectCardStation(($("card-name").value || "").trim());
+};
+
+$("card-file").onchange = () => {
+  card.file = $("card-file").files[0] || null;
+  if (card.file) {
+    detectProvider(card.file).then(p => {
+      $("card-file-note").textContent = p === "openwebui"
+        ? "OpenWebUI export detected."
+        : p === "chatgpt"
+        ? "This looks like a ChatGPT export — the Threshold brings OpenWebUI "
+          + "exports home (ChatGPT is a future adoption)."
+        : "Shape not recognized — it should be OpenWebUI's \"Export chats\" "
+          + "JSON.";
+    });
+  } else {
+    $("card-file-note").textContent = "";
+  }
+};
+
+$("btn-home").onclick = async () => {
+  if (card.running) return;
+  card.name = ($("card-name").value || "").trim();
+  if (!BEING_NAME_RE.test(card.name)) return;
+  card.file = $("card-file").files[0] || null;
+  // Controls still showing ANOTHER station's saved setting are not a choice
+  // for this one (the name can change while a run is under way, when the
+  // name field's own handler stands back): let go of them first — untouched,
+  // they go back to the default; changed by the Steward, they stay his.
+  if (!card.running && cardSaved.shownFor
+      && cardSaved.shownFor !== card.name) {
+    releaseCardAdoption();
+    refreshCardWindow();
+  }
+  await runCard();
+};
+
+async function cardBoot() {
+  // Resume chips + the #station=<name> hash (UI-39).
+  let stations = [];
+  try { stations = (await api("/stations")).stations || []; }
+  catch (e) { /* the pulse line already reports API state */ }
+  // What each station holds, for its chip (a chip whose read fails says less).
+  const held = {};
+  await Promise.all(stations.map(async (s) => {
+    try {
+      held[s.being] = savedFrom(await api(`/stations/${s.being}/target-model`));
+    } catch (e) { /* the chip names the station without it */ }
+  }));
+  const chips = $("card-resume-chips");
+  chips.innerHTML = "";
+  for (const s of stations) {
+    const chip = document.createElement("button");
+    chip.className = "btn quiet";
+    chip.type = "button";
+    const phase = s.warmstart_present ? "warm-start ready"
+      : (s.intermediate && s.intermediate.valid) ? "parsed"
+      : s.source_files ? "export in" : "empty";
+    chip.textContent = `resume: ${s.being} (${s.busy_step
+      ? s.busy_step + " running" : phase})`
+      + (held[s.being] ? ` · ${savedTargetWords(held[s.being])}` : "");
+    chip.onclick = async () => {
+      if (!selectCardStation(s.being)) return;
+      const seq = cardSaved.seq;
+      await refreshStatus();
+      if (!cardSelectionCurrent(s.being, seq)) return;
+      await adoptCardStation(s.being, seq);
+      if (!cardSelectionCurrent(s.being, seq)) return;
+      deriveCardSteps();
+      renderCardRows();
+      applyMoveinResume();
+    };
+    chip.disabled = card.running;
+    chips.appendChild(chip);
+  }
+  const m = (location.hash || "").match(/#station=([a-z0-9-]+)/);
+  if (m && stations.some(s => s.being === m[1])) {
+    if (!selectCardStation(m[1])) return;
+    const seq = cardSaved.seq;
+    await refreshStatus();
+    if (!cardSelectionCurrent(m[1], seq)) return;
+    await adoptCardStation(m[1], seq);
+    if (!cardSelectionCurrent(m[1], seq)) return;
+    deriveCardSteps();
+    renderCardRows();
+    const shown = applyMoveinResume();
+    if (shown.panel !== "home" && shown.panel !== "stop"
+        && state.status && state.status.busy_step) {
+      cardWaitWhileBusy().then(async () => {
+        if (!cardSelectionCurrent(m[1], seq)) return;
+        stopElapsed();
+        await refreshStatus();
+        if (!cardSelectionCurrent(m[1], seq)) return;
+        deriveCardSteps();
+        renderCardRows();
+        applyMoveinResume();
+      });
+    }
+  }
+}
+
+/* ── boot ─────────────────────────────────────────────────────────────── */
+renderTracker();
+loadStations();
+modelOptionsReady = loadModelOptions();
+cardBoot();
+</script>
+</body>
+</html>

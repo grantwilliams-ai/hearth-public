@@ -1,0 +1,38 @@
+{
+  "_comment": "Hearth Lounge — voice profile presets. A profile is an engine + voice combo; profiles are NOT beings, residents, identities, homes or chat sessions. Copy this file to voice_profiles.json (gitignored) and rename profiles as you like locally. Three engines are known to the house (2026-10-25): Chatterbox V3 on http://localhost:8006 (graphics card; voice = a WAV filename in its library, model ignored), Pocket on http://localhost:8007 (processor; voice = a WAV filename in /mnt/vault/services/tts-eval/shared/, model ignored), and Piper on http://localhost:8005 (processor; voice = a name in its voice_to_speaker map, model tts-1). The legacy Chatterbox on :8004 is stopped and rollback-only — do not point a profile at it. The house reads this file at start: edit, then `sudo systemctl restart hearth`. Schema: CANTOR_VOICEBOX_BRIEF.md §Voice profile config.",
+  "_lounge": "Two optional settings for the Lounge, read at start-up. Both absent (as in this example) = every profile below is offered and no voice is selected by default. To use them, add them at this level of your voice_profiles.json:  \"lounge_engine\": \"piper\"  offers only the profiles whose engine is that name (the others stay in the file, untouched, and are neither listed nor called);  \"lounge_default\": \"piper_alloy\"  is the voice a being with no saved choice gets (it must be the key of an offered profile). Nothing falls back: a name that matches nothing offers no voice. To go back, remove the two lines and restart the Hearth.",
+  "profiles": [
+    {
+      "key": "chatterbox_v3_reference",
+      "name": "Chatterbox V3 · Reference.wav",
+      "engine": "chatterbox",
+      "tts_url": "http://localhost:8006",
+      "voice": "Reference.wav",
+      "model": "chatterbox-v3"
+    },
+    {
+      "key": "pocket_reference",
+      "name": "Pocket · Reference.wav",
+      "engine": "pocket",
+      "tts_url": "http://localhost:8007",
+      "voice": "Reference.wav",
+      "model": "pocket-tts"
+    },
+    {
+      "key": "piper_ryan",
+      "name": "Piper · Ryan (high)",
+      "engine": "piper",
+      "tts_url": "http://localhost:8005",
+      "voice": "ryan",
+      "model": "tts-1"
+    },
+    {
+      "key": "piper_alloy",
+      "name": "Piper · Alloy",
+      "engine": "piper",
+      "tts_url": "http://localhost:8005",
+      "voice": "alloy",
+      "model": "tts-1"
+    }
+  ]
+}

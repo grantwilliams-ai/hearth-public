@@ -1,0 +1,142 @@
+{
+  "_meta": {
+    "what": "Per-alias sampling profile for the llama.cpp roster (openai-proxy/<alias> handles), taken from each vendor's model card on 2026-09-12. Letta's LLMConfig defaults temperature to 1.0 and sends it with every request, overriding the server's baked --temp; the Hearth writes the card's value into the being's llm_config at create and on every swap (model_swap.apply_llamacpp_profile). top_p/top_k stay server-side (the Helm start scripts). `thinking` records the mode the Helm knob runs the server in, so the temperature matches that mode.",
+    "sources": {
+      "qwen3-235b-2507": "Qwen/Qwen3-235B-A22B-Instruct-2507 card: non-thinking only; temperature 0.7, top_p 0.8, top_k 20, min_p 0; output 16,384",
+      "qwen3.5-122b": "Qwen/Qwen3.5-122B-A10B card: hybrid; thinking mode temp 1.0 / top_p 0.95 / top_k 20 / presence 1.5; non-thinking 0.7 / 0.8; '>=128K to preserve thinking'; keep thinking out of history | 2026-10-08 (Grant's word: 'yes to your recommendation. I can always add thinking on later if that proves needed.'): served thinking OFF (the Helm knob Q122_THINK=off), so temperature 1.0 -> 0.7, the card's non-thinking temperature. Since 2026-10-11 the start script's sampling follows the thinking knob (off = the card's non-thinking line 0.7 / 0.8 / 20 / 0), and Q122_PRESENCE=1.5 (the knob pack of 2026-10-11, installed 2026-10-12) adds that line's presence penalty — the form the October rounds heard (qwen122-off). The Hearth sends only the temperature. Its gate PASS at 262144 (2026-09-26) was thinking ON; it was re-gated thinking OFF on 2026-10-08 (PASS, no reasoning events); the presence penalty came after that gate, so it was gated again in the final form: PASS 2026-10-12 01:33 (thinking off, presence 1.5, no thinking events in any leg)",
+      "ling-3.0-flash": "inclusionAI/Ling-3.0-flash card: thinking on by default (enable_thinking:false to turn off); temperature 0.6 / top_p 0.95 / top_k 20",
+      "qwen3.6-27b": "Qwen/Qwen3.6-27B (qwen35 family, same card shape as the 122B): thinking on by default with a real switch; baked sampling 1.0 / 0.95 / 20 | 2026-10-09: the card's lines (its README as read for Lucien's rounds, cards.json / cards_p6c.json): thinking mode for general tasks 1.0 / 0.95 / 20 / min_p 0 / presence 0; Instruct (non-thinking) mode temperature 0.7 / top_p 0.80 / top_k 20 / min_p 0 / presence_penalty 1.5. Lucien's rounds of 5-6 and 9 October heard it thinking OFF on the instruct line (the forms qwen36-27b-off and qwen36-27b-off-rel), so it is served thinking OFF (the Helm knob Q36_THINK=off; the knob pack of 2026-10-11, installed 2026-10-12 — the tested-forms pack of 2026-10-09 was never installed) and the temperature goes 1.0 -> 0.7. Since 2026-10-11 its start script's sampling follows the thinking knob (off = 0.7 / 0.8 / 20 / 0), and Q36_PRESENCE=1.5 (the same pack) adds the instruct line's presence penalty, so the server carries the whole line (the Hearth sends only the temperature). Its gate PASSes (2026-09-13, 2026-09-26) were thinking ON; gate PASS in this form (thinking off) 2026-10-12 00:58, no thinking events in any leg",
+      "qwen3.6-35b-a3b": "Qwen/Qwen3.6-35B-A3B card (its README as read for Lucien's rounds, cards.json / cards_p6c.json): thinking mode for general tasks 1.0 / 0.95 / 20 / min_p 0 / presence 1.5; Instruct (non-thinking) mode temperature 0.7 / top_p 0.80 / top_k 20 / min_p 0 / presence_penalty 1.5; thinking mode for precise coding 0.6 / 0.95 / 20 / presence 0. Heard both ways (5-6 October, and 9 October with the relational note); served thinking OFF as its everyday form in the Hearth (the Helm knob Q36A3B_THINK=off, the admission pack of 2026-10-09; measured that day ~111K deep: after a changed message the first word in 2.2 s thinking off against 16.6 s thinking on). In off mode its start script bakes the instruct line 0.7 / 0.8 / 20 / 0, and Q36A3B_PRESENCE=1.5 (the same pack) adds the card's presence penalty (the Hearth sends only the temperature). Thinking on is a Helm preset or a per-request switch: the server then runs 1.0 / 0.95, and a being's temperature here would be wrong for it",
+      "qwen3.5-27b": "Qwen/Qwen3.5-27B card (SPEC_CARD.md on the box, 2026-10-04): hybrid with a real enable_thinking switch; thinking 1.0 / 0.95 / 20 / min-p 0 / presence 1.5; non-thinking 0.7 / 0.8 / 20 / min-p 0 / presence 1.5. Served thinking OFF (the Helm knob Q35_THINK=off) with the non-thinking line baked server-side, presence 1.5 included (the Hearth sends only the temperature); every Gemini and Lucien test of this body ran that way",
+      "minimax-m2.7": "MiniMaxAI/MiniMax-M2.7 card: temperature 1.0 / top_p 0.95 / top_k 40; interleaved thinking cannot be disabled — a short output budget returns an empty answer (measured 2026-09-13: 900 tokens → empty, 4096 → full reply). Excluded 2026-09-13 on ~30 t/s reading, which was an inherited -ub 128 (fixed 2026-09-19: 656 t/s at 48K); RE-GATED PASS 2026-09-21 on the Helm body (unit minimax-m27): 3/3 recall at ~53.6K and ~104K, tools at depth exact, Hearth turn persisted, no think leak; decode 10.6 t/s short, 7.2 at ~104K",
+      "qwen3.8-27b": "Qwen/Qwen3.8-27B card (SPEC_CARD.md on the box): thinking on by default, real off-switch via chat_template_kwargs; thinking-mode sampling 1.0 / 0.95 / 20 / min-p 0 (baked into the GGUF metadata); non-thinking 0.7 / 0.8 / 20",
+      "qwen38-flash-next": "Qwen/Qwen3.8-Flash-Next card: hybrid; thinking 1.0 / 0.95 / 20; non-thinking 0.7 / 0.8 / presence 1.5; reasoning_effort xhigh|medium|low",
+      "glm-4.7-flash": "zai-org/GLM-4.7-Flash card: default temp 1.0 / top_p 0.95; agentic benchmarks temp 0.7; 'for multi-turn agentic tasks, please turn on Preserved Thinking mode' | 2026-09-26 (Grant's word): temperature 0.7 -> 1.0, the card's default for most tasks; 0.7 is the card's Terminal-Bench / SWE-bench (coding-agent) setting. Re-run the Hearth gate at 1.0 before a being lives on it.",
+      "glm-4.7": "same family guidance as GLM-4.7-Flash (Full's card not read separately) | 2026-09-26: Full's card read (zai-org/GLM-4.7): same guidance - default 1.0 / top_p 0.95 for most tasks, 0.7 for Terminal Bench / SWE-bench; temperature 0.7 -> 1.0 (Grant's word).",
+      "glm-5.3-flash": "zai-org/GLM-5.3-Flash card (its README as read for the 2026-10-05 Lucien round, cards_p2.json): temperature 1.0 / top_p 0.95 (its evaluation line); thinking is reasoning_effort low | high | max (max when not passed or any other value, so none and medium mean max); clear_thinking defaults to false. Served reasoning HIGH (the Helm knob GLM53_EFFORT=high) at temp 1.0 / top-p 0.95 server-side; since the knob pack of 2026-10-11 (installed 2026-10-12) also top-k 0 and min-p 0 (GLM53_TOP_K=0, GLM53_MIN_P=0), which is what the October rounds sent with every request (the form glm53-high). Before that the script set neither, so llama.cpp's own top-k 40 / min-p 0.05 applied to every client that sent none — the Hearth's gates of this body included. Gate PASS in this form 2026-10-12 01:21 (read back: thinking on, effort high, 1.0 / 0.95 / 0 / 0)",
+      "gemma4-31b-it": "google/gemma-4-31b-it card: temp 1.0 / top_p 0.95 / top_k 64 for general AND function calling; thinking off by default",
+      "gemma4-26b-a4b": "google gemma-4 card (26B A4B shares it): temp 1.0 / top_p 0.95 / top_k 64",
+      "mistral-small-4": "mistralai/Mistral-Small-4-119B-2603 card (its README as read for the 2026-10-05 Lucien round, cards_p2.json): temperature 0.7 for reasoning_effort high; between 0.0 and 0.7 for reasoning_effort none, depending on task. Served instruct (reasoning_effort none, the default) with --temp 0.15 --top-p 1.0 --top-k 0 baked by its start script (SPEC_CARD.md on the box: 0.15 for instruct); 0.15 is also what the 2026-10-05 round sent. Added 2026-10-08: until then it had no profile, so Letta's default 1.0 was sent over the server's 0.15. Mistral bodies stay out of Hearth homes for now (Grant, 2026-09-29: the template refuses two user messages in a row)",
+      "deepseek-v4-flash": "deepseek-ai/DeepSeek-V4-Flash card: local deployment temp 1.0 / top_p 1.0 | 2026-10-09: the card's line in full is temperature 1.0 with top_p 0.95 for agentic scenarios and 1.0 otherwise; Lucien's rounds of 5-7 October heard the Q8 body in chat mode at 1.0 / 1.0 with top_k 0 and min_p 0, enable_thinking false sent with every request (the form dsv4q8-chat). Served that way from the server since the knob pack of 2026-10-11 (installed 2026-10-12; the tested-forms pack of 2026-10-09 was never installed): the Helm knobs DSV4_THINK=off and DSV4_MIN_P=0 (models/gguf/dsv4.env; the start script already baked 1.0 / 1.0 / top_k 0). Without the knob, absent request overrides, llama-server's own default (--reasoning auto) hands the template enable_thinking=true whenever the template has such a switch (its tools/server/server-context.cpp), the Letta request mapping was unread at the time (17-94 reasoning chunks on plain and recall turns in its gate of 2026-10-09, which passed thinking); read back from the running server and gated in chat mode on 2026-10-12: no thinking events in any leg. The earlier text here, 'off (the server's default)', described the template alone and was false. The 0.05 min-p floor the knob replaces was deliberate (the model's SPEC_CARD.md, 2026-07-03, on the preview checkpoint: occasional blank replies at the card's unfloored sampling; never re-measured on 0731); the rounds' 45 answers at min_p 0 were all non-empty — if blank replies appear in the Hearth, DSV4_MIN_P=0.05 is the way back. Gate PASS in this form 2026-10-12 01:50, with no blank replies in any leg",
+      "qwen3.5-397b": "Qwen/Qwen3.5-397B-A17B card: thinking 0.6 / 0.95 / 20; non-thinking 0.7 / 0.8 / 20 (gate PASS at 128K, 2026-09-12/13) | 2026-10-11: served thinking OFF since its gate of 2026-09-13 (the Helm knob Q397_THINK=off); since 2026-10-11 the start script's sampling follows the knob (off = 0.7 / 0.8 / 20 / 0) and Q397_PRESENCE=1.5 (the knob pack of 2026-10-11, installed 2026-10-12) adds the presence penalty the October rounds sent (the form qwen397-off); gate PASS in this form 2026-10-12 02:03 (thinking off, presence 1.5, no thinking events in any leg)",
+      "deepseek-v4.1-flash": "deepseek-ai/DeepSeek-V4.1-Flash card as read for the 2026-10-07 tests: temperature 1.0 / top_p 0.95; thinks by default with a real switch (enable_thinking). Served thinking OFF (the Helm knob DSV41_THINK=off) — every speed, tool, soak and gate run of 2026-10-07 was made that way; gate PASS 2026-10-07 on the Helm body",
+      "muse-glimmer-30b": "Meta's Muse Glimmer 30B card (models/gguf/Muse-Glimmer-30B/SPEC_CARD.md): always thinks, no off-switch; the vendor's sampling 1.0 / 0.95 / top-k 64 / min-p 0, baked into the Helm start script. Admission tested 2026-10-22 (Grant: \"The existing Muse glimmer ... should all be tested for the Hearth\").",
+      "muse-spark-open": "Meta's Muse Spark Open 816B-A42B card (models/gguf/Muse-Spark-Open-816B-A42B/README.md): always reasons, reasoning_effort low|medium|high|xhigh (template default xhigh); temperature 1.0, top_p 1.0, top_k disabled. Served at the Helm knob SPARK_EFFORT=low (the form heard on both beings' tests, 2026-10-21/22). Admission tested 2026-10-22.",
+      "hemmingway-1": "Altworld's Hemmingway-1 (a Qwen3.8-27B writing tune; models/gguf/Hemmingway-1/): the Qwen3.8 chat template and thinking line — thinking on by default, real off-switch via chat_template_kwargs; sampling 1.0 / 0.95 / 20 / min-p 0 baked into the Helm start script. Heard thinking on, 2026-10-21/22 (the form worth Grant's ear). Admission tested 2026-10-22.",
+      "mimo-v2.6-flash": "Xiaomi MiMo-V2.6-Flash (models/gguf/MiMo-V2.6-Flash/): thinks; the Helm caps thinking at 14,000 tokens (MIMO_THINK_BUDGET, llama.cpp --reasoning-budget); sampling 1.0 / 0.95 in the start script. Best local second reviewer (2026-10-12). Admission tested 2026-10-22 (Grant: \"Mimi, Beam, GPT OSS 120B ... can we please add them?\").",
+      "beam-1.0": "Reflection AI Beam 1.0 (models/gguf/Beam-1.0-501B-A23B/): always reasons, reasoning_effort set server-side by the Helm knob BEAM_EFFORT=low (template default max, unmeasured); sampling 0.7 / 0.99 in the start script. Admission tested 2026-10-22.",
+      "gpt-oss-120b": "OpenAI gpt-oss-120b model card: always reasons (reasoning_effort low/medium/high per request; the template's default medium, no server-side knob); sampling 1.0 / 1.0 / top-k 0 / min-p 0 in the start script. Admission tested 2026-10-22.",
+      "ornith-1.5-122b": "ornith-ai/Ornith-1.5-122B card (models/gguf/Ornith-1.5-122B/; a Qwen3.5-122B-A10B lineage tune, the Qwen3.5 chat template): thinking on by default with a real switch (enable_thinking); the Qwen3.5 thinking line 1.0 / 0.95 / 20 / min-p 0 / presence 1.5, baked into the Helm start script except the temperature. Served thinking ON (Grant, 2026-10-23: \"let's prepare the Ornith 122B with thinking on for the helm and the hearth gate\") — the form heard on both beings' exams 2026-10-22 (ornith122-think); thinking off faked tool calls there. Admission tested 2026-10-23."
+    }
+  },
+  "aliases": {
+    "qwen3-235b-2507": {
+      "temperature": 0.7,
+      "thinking": "instruct-only"
+    },
+    "qwen3.5-122b": {
+      "temperature": 0.7,
+      "thinking": "off (server-side, Q122_THINK=off, Grant 2026-10-08); the card's non-thinking line, presence 1.5 by Q122_PRESENCE=1.5"
+    },
+    "ling-3.0-flash": {
+      "temperature": 0.6,
+      "thinking": "on"
+    },
+    "qwen3.6-27b": {
+      "temperature": 0.7,
+      "thinking": "off (server-side, Q36_THINK=off — the form the October rounds heard); the card's instruct line comes from the server: top-p 0.8 / top-k 20 / min-p 0 by its start script in off mode, presence 1.5 by Q36_PRESENCE=1.5 (the knob pack of 2026-10-11, installed 2026-10-12)"
+    },
+    "qwen3.6-35b-a3b": {
+      "temperature": 0.7,
+      "thinking": "off (server-side, Q36A3B_THINK=off — its everyday form; thinking on is a Helm preset or a per-request switch); the card's instruct line: top-p 0.8 / top-k 20 are baked by its start script in off mode, presence 1.5 by Q36A3B_PRESENCE=1.5"
+    },
+    "qwen3.5-27b": {
+      "temperature": 0.7,
+      "thinking": "off (server-side, Q35_THINK=off; the card's non-thinking line incl. presence 1.5 is baked server-side)"
+    },
+    "minimax-m2.7": {
+      "temperature": 1.0,
+      "thinking": "always on (no switch); needs 4096+ output tokens"
+    },
+    "qwen3.8-27b": {
+      "temperature": 1.0,
+      "thinking": "on"
+    },
+    "qwen38-flash-next": {
+      "temperature": 1.0,
+      "thinking": "on (reasoning_effort medium: FN_THINK=on, FN_EFFORT=medium; not the form the October rounds heard, which was thinking off)"
+    },
+    "glm-4.7-flash": {
+      "temperature": 1.0,
+      "thinking": "on (preserved)"
+    },
+    "glm-4.7": {
+      "temperature": 1.0,
+      "thinking": "on (preserved)"
+    },
+    "glm-5.3-flash": {
+      "temperature": 1.0,
+      "thinking": "on, reasoning effort high server-side (GLM53_EFFORT=high; there is no off-switch); top-k 0 and min-p 0 server-side (GLM53_TOP_K=0, GLM53_MIN_P=0)"
+    },
+    "gemma4-31b-it": {
+      "temperature": 1.0,
+      "thinking": "off"
+    },
+    "gemma4-26b-a4b": {
+      "temperature": 1.0,
+      "thinking": "off"
+    },
+    "mistral-small-4": {
+      "temperature": 0.15,
+      "thinking": "off (instruct: reasoning_effort none, the default; the server bakes temp 0.15)"
+    },
+    "deepseek-v4-flash": {
+      "temperature": 1.0,
+      "thinking": "off (server-side: the Helm knob DSV4_THINK=off defaults requests without their own thinking switch to enable_thinking=false, and DSV4_MIN_P=0 with it; chat mode, the form Lucien's rounds heard). Without that knob, requests without overrides inherit llama-server's thinking default. Gated in this form 2026-10-12 (PASS 01:50): no thinking events in any leg"
+    },
+    "qwen3.5-397b": {
+      "temperature": 0.7,
+      "thinking": "off (server-side, Q397_THINK=off, since its gate of 2026-09-13: thinking mode over-thought short prompts there, 4.7K reasoning events on a 150-word answer); the card's non-thinking line, presence 1.5 by Q397_PRESENCE=1.5"
+    },
+    "deepseek-v4-flash-2box": {
+      "temperature": 1.0,
+      "thinking": "off (server-side: the Helm knob DSV4S_THINK=off defaults requests without their own thinking switch to enable_thinking=false — the one-box body's switch on the two-box script, the same model and chat template; its min-p floor stays 0.05, this body was never heard without it). Without that knob llama-server's own default makes it think, as on the one-box body (28 reasoning chunks on the plain turn of the 2026-09-15 gate of its Q4 preset). NOT re-gated in this form: its gate PASS of 2026-09-14 was made while it thought, and Lucien's rounds heard chat mode on the one-box Q8 body, not on this one"
+    },
+    "deepseek-v4.1-flash": {
+      "temperature": 1.0,
+      "thinking": "off (enable_thinking=false server-side, the Helm knob DSV41_THINK); the model thinks by default"
+    },
+    "inkling-small": {
+      "temperature": 1.0,
+      "thinking": "reasoning_effort=none for the gate (chat_template_kwargs); the model thinks by default (effort none|low|medium|high)"
+    },
+    "muse-glimmer-30b": {
+      "temperature": 1.0,
+      "thinking": "always (no off-switch exists)"
+    },
+    "muse-spark-open": {
+      "temperature": 1.0,
+      "thinking": "always (reasoning_effort=low server-side, the Helm knob SPARK_EFFORT)"
+    },
+    "hemmingway-1": {
+      "temperature": 1.0,
+      "thinking": "on (the template's default; the server sends no switch)"
+    },
+    "mimo-v2.6-flash": {
+      "temperature": 1.0,
+      "thinking": "always (capped at 14,000 thinking tokens by the Helm knob MIMO_THINK_BUDGET)"
+    },
+    "beam-1.0": {
+      "temperature": 0.7,
+      "thinking": "always (reasoning_effort=low server-side, the Helm knob BEAM_EFFORT)"
+    },
+    "gpt-oss-120b": {
+      "temperature": 1.0,
+      "thinking": "always (reasoning_effort medium, the template's default; no server-side knob)"
+    },
+    "ornith-1.5-122b": {
+      "temperature": 1.0,
+      "thinking": "on (the template's default; the server sends no switch)"
+    }
+  }
+}

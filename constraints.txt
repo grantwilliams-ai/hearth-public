@@ -1,0 +1,61 @@
+# Exact package constraints for the Hearth Python 3.12.3 environment.
+#
+# These versions were reconstructed from the prior source .venv package
+# metadata during Phase 13 and validated in Brief 01 with the safe offline
+# suite. Install with:
+#
+#   /usr/bin/python3.12 -m venv .venv
+#   .venv/bin/python -m pip install --no-compile -r requirements.txt -c constraints.txt
+#
+# Build through a VERSIONED 3.12 interpreter, never a bare `python3` — an
+# unversioned build succeeds into whatever python3 is (3.14 on Ubuntu 26.04)
+# and only then meets these cp312-only pins. On a host with no python3.12:
+#
+#   uv python install 3.12
+#   rm -rf .venv
+#   "$(uv python find --managed-python 3.12)" -m venv .venv
+#
+# The removal is load-bearing: `uv python find` answers with the .venv in scope
+# and --managed-python does not exclude it, so a second build in place would
+# rebuild the venv from itself. See docs/design/OFFLINE_TESTING.md.
+#
+# Never `uv venv` — it omits version/executable from pyvenv.cfg (writing
+# version_info instead). The HR-001 interpreter check reads version_info as a
+# fallback and still returns a verdict, but with no executable it can only match
+# the interpreter basename; the stdlib venv build above keeps the full verdict.
+# See docs/design/OFFLINE_TESTING.md.
+#
+# This is a reproducibility artifact, not a new dependency list. Keep
+# requirements.txt as the direct runtime-dependency declaration.
+annotated-doc==0.0.4
+annotated-types==0.7.0
+anyio==4.13.0
+certifi==2026.4.22
+click==8.3.3
+distro==1.9.0
+# Historical/probe-support packages captured from the Phase 13 environment;
+# installed only if requested by requirements or a probe-specific install.
+esprima==4.0.1
+fastapi==0.136.1
+h11==0.16.0
+httpcore==1.0.9
+httptools==0.7.1
+httpx==0.28.1
+idna==3.13
+letta-client==1.10.3
+nodejs-bin==18.4.0a4
+numpy==2.4.6
+pydantic==2.13.4
+pydantic_core==2.46.4
+pysbd==0.3.4
+python-dotenv==1.2.2
+python-multipart==0.0.28
+PyYAML==6.0.3
+sniffio==1.3.1
+starlette==1.0.0
+typing-inspection==0.4.2
+typing_extensions==4.15.0
+uvicorn==0.46.0
+uvloop==0.22.1
+watchfiles==1.1.1
+websockets==16.0

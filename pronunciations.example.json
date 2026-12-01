@@ -1,0 +1,59 @@
+{
+  "_comment": "Cantor Voicebox — pronunciation map for TTS normalization. Copy this file to pronunciations.json and extend as you discover characters that confuse your TTS engine. The .json (without .example) is gitignored. See CANTOR_VOICEBOX_BRIEF.md §Glyph normalization for behavior.",
+
+  "default_unknown_handling": "strip",
+
+  "_handling_options": {
+    "strip": "Silently drop any character not in this map. Safer default. Cleaner audio.",
+    "speak": "Fall back to unicodedata.name(char) lowercased — e.g. ✨ becomes 'sparkles'. More expressive but occasionally surprising."
+  },
+
+  "emoji": {
+    "😊": "smile emoji",
+    "🙂": "slight smile emoji",
+    "😄": "grin emoji",
+    "😢": "tear emoji",
+    "😭": "sob emoji",
+    "😅": "nervous smile emoji",
+    "🥲": "smiling tear emoji",
+    "❤️": "heart",
+    "💛": "yellow heart",
+    "💜": "purple heart",
+    "🔥": "fire emoji",
+    "✨": "sparkles emoji",
+    "🌟": "star emoji",
+    "💫": "dizzy emoji",
+    "🚀": "rocket emoji",
+    "👋": "wave emoji",
+    "🙏": "praying hands",
+    "🌙": "moon emoji",
+    "☀️": "sun emoji",
+    "💧": "droplet emoji",
+    "🪶": "feather emoji",
+    "🕯️": "candle emoji",
+    "📜": "scroll emoji",
+    "🎵": "musical note",
+    "🎶": "musical notes"
+  },
+
+  "symbols": {
+    "🜃": "earth",
+    "🜂": "fire",
+    "🜄": "water",
+    "🜁": "air",
+    "☿": "mercury",
+    "♁": "earth",
+    "☽": "moon",
+    "☉": "sun",
+    "→": "to",
+    "←": "from",
+    "⇒": "implies",
+    "⇔": "if and only if",
+    "≈": "approximately",
+    "≠": "not equal to",
+    "∴": "therefore",
+    "∵": "because",
+    "∞": "infinity",
+    "…": ", "
+  }
+}

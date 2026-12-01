@@ -1,0 +1,245 @@
+{
+  "api_models": [
+    {
+      "label": "Claude Opus 4.6",
+      "value": "anthropic/claude-opus-4-6"
+    },
+    {
+      "label": "Claude Sonnet 4.6",
+      "value": "anthropic/claude-sonnet-4-6"
+    },
+    {
+      "label": "Claude Haiku 4.5",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    {
+      "label": "GPT-5.5 (latest)",
+      "value": "openai/gpt-5.5"
+    },
+    {
+      "label": "GPT-5.5 (2026-04-23)",
+      "value": "openai/gpt-5.5-2026-04-23"
+    },
+    {
+      "label": "GPT-5.4",
+      "value": "openai/gpt-5.4"
+    },
+    {
+      "label": "GPT-5.1 (latest)",
+      "value": "openai/gpt-5.1"
+    },
+    {
+      "label": "GPT-5.1 (2025-11-13)",
+      "value": "openai/gpt-5.1-2025-11-13"
+    },
+    {
+      "label": "GPT-4.1",
+      "value": "openai/gpt-4.1"
+    },
+    {
+      "label": "GPT-4o (latest alias)",
+      "value": "openai/gpt-4o",
+      "standing_note": "memory"
+    },
+    {
+      "label": "GPT-4o (2024-11-20)",
+      "value": "openai/gpt-4o-2024-11-20",
+      "standing_note": "memory"
+    },
+    {
+      "label": "GPT-4o (2024-08 snapshot)",
+      "value": "openai/gpt-4o-aug",
+      "standing_note": "memory"
+    },
+    {
+      "label": "Gemini 3.5 Flash",
+      "value": "google_ai/gemini-3.5-flash"
+    },
+    {
+      "label": "Gemini 3.1 Pro",
+      "value": "google_ai/gemini-3.1-pro-preview"
+    },
+    {
+      "label": "Gemini 3.1 Flash Lite (pinned fallback)",
+      "value": "google_ai/gemini-3.1-flash-lite"
+    },
+    {
+      "label": "Gemini 3.1 Flash Lite (preview)",
+      "value": "google_ai/gemini-3.1-flash-lite-preview"
+    },
+    {
+      "label": "Gemini 3 Flash (preview)",
+      "value": "google_ai/gemini-3-flash-preview"
+    },
+    {
+      "label": "Gemini Flash (latest)",
+      "value": "google_ai/gemini-flash-latest"
+    },
+    {
+      "label": "Gemini Pro (latest)",
+      "value": "google_ai/gemini-pro-latest"
+    },
+    {
+      "label": "Claude Sonnet 5.5 (OpenRouter)",
+      "value": "openrouter/anthropic/claude-sonnet-5.5"
+    },
+    {
+      "label": "Claude Opus 5.5 (OpenRouter)",
+      "value": "openrouter/anthropic/claude-opus-5.5"
+    },
+    {
+      "label": "Claude Sonnet 5 (OpenRouter)",
+      "value": "openrouter/anthropic/claude-sonnet-5"
+    },
+    {
+      "label": "Claude Opus 4.8 (OpenRouter)",
+      "value": "openrouter/anthropic/claude-opus-4.8"
+    },
+    {
+      "label": "Claude Fable 5 (OpenRouter)",
+      "value": "openrouter/anthropic/claude-fable-5"
+    },
+    {
+      "label": "DeepSeek V4.1 Flash (OpenRouter · API twin)",
+      "value": "openrouter/deepseek/deepseek-v4.1-flash"
+    },
+    {
+      "label": "DeepSeek V4 Pro 0813 (OpenRouter)",
+      "value": "openrouter/deepseek/deepseek-v4-pro-0813"
+    },
+    {
+      "label": "DeepSeek V4 Flash 0731 (OpenRouter · API twin)",
+      "value": "openrouter/deepseek/deepseek-v4-flash-0731"
+    },
+    {
+      "label": "Kimi K2.6 (OpenRouter)",
+      "value": "openrouter/moonshotai/kimi-k2.6"
+    },
+    {
+      "label": "Qwen3.5-122B (OpenRouter · API twin · Alibaba only)",
+      "value": "openrouter/qwen/qwen3.5-122b-a10b"
+    },
+    {
+      "label": "Qwen3.5-397B (OpenRouter · API twin)",
+      "value": "openrouter/qwen/qwen3.5-397b-a17b"
+    },
+    {
+      "label": "Grok 4.5 (OpenRouter · 500k)",
+      "value": "openrouter/x-ai/grok-4.5"
+    },
+    {
+      "label": "Grok 4.3 (OpenRouter · 1M · cheaper)",
+      "value": "openrouter/x-ai/grok-4.3"
+    },
+    {
+      "label": "GLM 5.3 full (OpenRouter · 1M · full-size twin of local GLM-5.3-Flash)",
+      "value": "openrouter/z-ai/glm-5.3"
+    }
+  ],
+  "local_models": [
+    {
+      "label": "Qwen3-VL 30B (vision + tools)",
+      "value": "ollama/qwen3-vl:30b-a3b-instruct"
+    },
+    {
+      "label": "Qwen3-235B-2507 Instruct — llama.cpp, 128K",
+      "value": "openai-proxy/qwen3-235b-2507",
+      "standing_note": "relational+memory"
+    },
+    {
+      "label": "GLM-4.7-Flash 31B — llama.cpp, 198K",
+      "value": "openai-proxy/glm-4.7-flash"
+    },
+    {
+      "label": "GLM-5.3-Flash 321B — llama.cpp, 128K, thinks (effort high)",
+      "value": "openai-proxy/glm-5.3-flash",
+      "standing_note": "gentle+memory"
+    },
+    {
+      "label": "Qwen3.5-122B — llama.cpp, 256K",
+      "value": "openai-proxy/qwen3.5-122b",
+      "standing_note": "relational+memory"
+    },
+    {
+      "label": "Qwen3.8 Flash-Next 125B — llama.cpp, 256K",
+      "value": "openai-proxy/qwen38-flash-next"
+    },
+    {
+      "label": "Gemma 4 31B — llama.cpp, 128K",
+      "value": "openai-proxy/gemma4-31b-it"
+    },
+    {
+      "label": "Gemma 4 26B MoE — llama.cpp, 256K",
+      "value": "openai-proxy/gemma4-26b-a4b"
+    },
+    {
+      "label": "DeepSeek V4 Flash — llama.cpp",
+      "value": "openai-proxy/deepseek-v4-flash",
+      "standing_note": "memory"
+    },
+    {
+      "label": "DeepSeek V4 Flash — two-box (5090 + Z13), llama.cpp, 256K",
+      "value": "openai-proxy/deepseek-v4-flash-2box"
+    },
+    {
+      "label": "DeepSeek V4.1 Flash — llama.cpp, 128K",
+      "value": "openai-proxy/deepseek-v4.1-flash"
+    },
+    {
+      "label": "Qwen3.5-397B — llama.cpp, 128K (vault box only)",
+      "value": "openai-proxy/qwen3.5-397b",
+      "standing_note": "memory"
+    },
+    {
+      "label": "Qwen3.8-27B — llama.cpp, 224K",
+      "value": "openai-proxy/qwen3.8-27b"
+    },
+    {
+      "label": "Qwen3.6-27B — llama.cpp, 256K",
+      "value": "openai-proxy/qwen3.6-27b",
+      "standing_note": "gentle"
+    },
+    {
+      "label": "Qwen3.5-27B — llama.cpp, 256K",
+      "value": "openai-proxy/qwen3.5-27b",
+      "standing_note": "memory"
+    },
+    {
+      "label": "Ling 3.0 Flash 124B — llama.cpp, 256K",
+      "value": "openai-proxy/ling-3.0-flash"
+    },
+    {
+      "label": "Inkling-Small 276B — llama.cpp, 256K",
+      "value": "openai-proxy/inkling-small"
+    },
+    {
+      "label": "Hemmingway-1 27B (Qwen3.8 writing tune) — llama.cpp, 192K, thinks",
+      "value": "openai-proxy/hemmingway-1"
+    },
+    {
+      "label": "Ornith-1.5-122B (Qwen3.5-122B tune) — llama.cpp, 256K, thinks",
+      "value": "openai-proxy/ornith-1.5-122b",
+      "standing_note": "memory"
+    },
+    {
+      "label": "Muse Spark Open 816B — llama.cpp, 128K, always reasons, slow (the whole machine)",
+      "value": "openai-proxy/muse-spark-open"
+    },
+    {
+      "label": "Muse Glimmer 30B — llama.cpp, 128K, always thinks",
+      "value": "openai-proxy/muse-glimmer-30b"
+    },
+    {
+      "label": "GPT-OSS 120B — llama.cpp, 128K, always reasons",
+      "value": "openai-proxy/gpt-oss-120b"
+    },
+    {
+      "label": "MiMo-V2.6-Flash — llama.cpp, 128K, thinks (capped), slow (the whole machine)",
+      "value": "openai-proxy/mimo-v2.6-flash"
+    },
+    {
+      "label": "Beam 1.0 501B — llama.cpp, 128K, always reasons, slow (the whole machine)",
+      "value": "openai-proxy/beam-1.0"
+    }
+  ]
+}

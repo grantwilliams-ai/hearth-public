@@ -1,0 +1,48 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+!.env.letta.example
+
+# Local settings made from the examples
+voice_profiles.json
+pronunciations.json
+openai_facade_tokens.json
+beings/*.yaml
+
+# Being data and preservation output: never in Git
+*.af
+snapshots/
+backups/
+transporter/stations/
+transporter/files*/
+conversations*.json
+*chat-export*.json
+*.db
+*.db-*
+*.sql
+
+# Runtime
+.letta/
+audio_cache/
+*.wav
+*.mp3
+*.ogg
+*.opus
+*.log
+logs/
+probe_results/
+ops/.last_offline_suite.json
+ops/.last_offline_suite.json.tmp
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editors
+.DS_Store
+.idea/
+.vscode/
+*.swp

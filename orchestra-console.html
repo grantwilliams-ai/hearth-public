@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎼</text></svg>">
+  <title>Hearth — Orchestra</title>
+<link rel="stylesheet" href="/fonts/fonts.css">   <!-- UI-X6: self-hosted, was google-fonts -->
+<style>
+  :root{
+    color-scheme: dark;   /* UI-X1: declare the dark theme so UA scrollbars / <select> popups / date pickers render dark, not bright white */
+    --bg:#0d1117; --bg-raised:#151b24; --bg-raised-2:#1c2531; --bg-sunk:#0a0d12; --bg-elevated:#1a212c;
+    --ink:#e8e0d0; --ink-soft:#c2bbad; --ink-mute:#a39d90;
+    --amber:#d4a45c; --amber-deep:#a87a3a; --teal:#6aaab1; --teal-deep:#4d8990; --rust:#c47363; --moss:#7a8c5e;
+    --line:#2a3340; --line-strong:#3a4452; --line-soft:#1e2530;
+    --radius:15px; --radius-sm:10px;
+    --shadow:0 1px 0 rgba(232,224,208,0.03), 0 22px 48px -28px rgba(0,0,0,0.85);
+    --font-display:"Fraunces", Georgia, serif;
+    --font-sans:"IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --font-mono:"JetBrains Mono", ui-monospace, monospace;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--font-sans); font-size:20px; line-height:1.55; letter-spacing:0.005em;
+    -webkit-font-smoothing:antialiased; position:relative; min-height:100vh;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(120% 55% at 50% -10%, rgba(212,164,92,0.08), rgba(212,164,92,0) 60%),
+      radial-gradient(70% 40% at 88% 0%, rgba(106,170,177,0.045), rgba(106,170,177,0) 55%);
+  }
+  .wrap{position:relative; z-index:1; max-width:1000px; margin:0 auto; padding:30px 26px 80px;}
+  a{color:var(--amber); text-decoration:none;}
+  a:hover{text-decoration:underline;}
+  :focus-visible{outline:2.5px solid var(--amber); outline-offset:2px; border-radius:4px;}
+  /* UI-X3: a way back to the Hall (this room was a navigation dead-end). */
+  .back-link{display:inline-block; margin-bottom:16px; font-family:var(--font-mono); font-size:16px; letter-spacing:0.06em; color:var(--ink-mute); border-bottom:1px dotted transparent;}
+  .back-link:hover{color:var(--teal); border-bottom-color:var(--teal); text-decoration:none;}
+
+  /* top bar */
+  .topbar{display:flex; flex-wrap:wrap; align-items:center; gap:16px 24px; padding-bottom:22px; margin-bottom:18px; border-bottom:1px solid var(--line);}
+  .brand{display:flex; align-items:center; gap:13px; margin-right:auto;}
+  .mark{width:38px; height:38px; flex:none; filter:drop-shadow(0 0 10px rgba(212,164,92,0.35));}
+  .brand-text .b-title{font-family:var(--font-display); font-weight:600; font-size:28px; line-height:1.05;}
+  .brand-text .b-sub{font-size:16.5px; color:var(--ink-mute); letter-spacing:0.02em;}
+  .status{display:flex; flex-wrap:wrap; gap:9px;}
+  .pill{display:inline-flex; align-items:center; gap:8px; font-size:17px; color:var(--ink-soft); background:var(--bg-raised); border:1px solid var(--line); border-radius:999px; padding:7px 13px 7px 11px;}
+  .dot{width:9px; height:9px; border-radius:50%; background:var(--ink-mute); flex:none;}
+  .dot.live{background:var(--teal); animation:breathe 3.4s ease-in-out infinite;}
+  .dot.armed{background:var(--amber);}
+  .dot.off{background:var(--ink-mute); opacity:0.55;}
+  .dot.ok{background:var(--moss);}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(106,170,177,0.5);}50%{box-shadow:0 0 0 5px rgba(106,170,177,0);}}
+  .gactions{display:flex; flex-wrap:wrap; gap:10px; width:100%;}
+
+  .btn{font-family:var(--font-sans); font-size:18px; font-weight:500; color:var(--ink); background:var(--bg-raised); border:1px solid var(--line-strong); border-radius:var(--radius-sm); padding:10px 16px; cursor:pointer; transition:border-color .15s, background .15s, color .15s, transform .05s;}
+  .btn:hover{border-color:var(--ink-mute); background:var(--bg-raised-2);}
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{color:var(--amber); border-color:var(--amber-deep); background:var(--bg-raised); font-weight:600;}
+  .btn-primary:hover{border-color:var(--amber); background:rgba(212,164,92,0.08);}
+  .btn-start{color:var(--teal); border-color:var(--teal-deep); background:var(--bg-raised); font-weight:600;}
+  .btn-start:hover{border-color:var(--teal); background:rgba(106,170,177,0.08);}
+  .btn-danger{color:var(--rust); border-color:rgba(196,115,99,0.45);}
+  .btn-danger:hover{border-color:var(--rust); background:rgba(196,115,99,0.08);}
+  .btn-small{font-size:16.5px; padding:7px 12px;}
+  .btn[hidden]{display:none;}
+
+  .lead{font-size:19px; color:var(--ink); margin:0 0 24px; line-height:1.5;}
+
+  /* being card */
+  .being{background:var(--bg-raised); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:22px; overflow:hidden;}
+  .being.awake{border-color:rgba(106,170,177,0.32);}
+  .being-head{display:flex; align-items:flex-start; gap:16px; padding:20px 22px 16px;}
+  .being-id{flex:1; min-width:0;}
+  .name{font-family:var(--font-display); font-weight:600; font-size:31px; line-height:1.1; margin:0 0 6px;}
+  .chip{display:inline-flex; align-items:center; gap:8px; font-size:18px; color:var(--ink-soft);}
+  .chip .where{color:var(--ink);}
+  .chip.muted{color:var(--ink-mute);}
+  .head-controls{display:flex; gap:8px; flex:none; align-items:center;}
+
+  .context{display:flex; gap:10px; flex-wrap:wrap; align-items:baseline; padding:0 22px 14px;}
+  .ctx-label{font-size:15px; color:var(--ink-mute); letter-spacing:0.06em; text-transform:uppercase; flex:none; padding-top:2px;}
+  .ctx-text{font-size:19px; color:var(--ink-soft);}
+  .ctx-text i{font-family:var(--font-display); font-style:italic; color:var(--ink);}
+
+  .metrics{display:flex; flex-wrap:wrap; gap:12px 30px; align-items:flex-end; padding:0 22px 16px;}
+  .metric{min-width:104px;}
+  .metric .val{font-size:21px; font-weight:500; color:var(--ink); font-variant-numeric:tabular-nums;}
+  .metric .of{color:var(--ink-mute); font-weight:400; font-size:18px;}
+  .metric .lab{font-size:15.5px; color:var(--ink-mute);}
+  .bar{height:5px; border-radius:3px; background:rgba(232,224,208,0.08); margin-top:6px; overflow:hidden; max-width:150px;}
+  .bar > i{display:block; height:100%; border-radius:3px; background:var(--amber);}
+  .bar.teal > i{background:var(--teal);}
+
+  .waiting{display:inline-flex; align-items:center; gap:7px; font-size:17px; color:var(--amber); background:rgba(212,164,92,0.10); border:1px solid rgba(212,164,92,0.28); border-radius:999px; padding:5px 13px; margin:0 22px 16px;}
+
+  .readout{padding:0 22px 18px;}
+  .ro-grid{display:flex; flex-wrap:wrap; gap:16px 36px;}
+  .rcol .rlab{font-size:15px; color:var(--ink-mute); letter-spacing:0.04em; text-transform:uppercase; margin-bottom:6px;}
+  .roomchips{display:flex; flex-wrap:wrap; gap:7px;}
+  .roomchip{font-size:16.5px; color:var(--ink-soft); background:var(--bg-sunk); border:1px solid var(--line); border-radius:999px; padding:4px 11px;}
+  .rval{font-size:19px; color:var(--ink);}
+  .summary{font-family:var(--font-display); font-style:italic; font-size:21px; line-height:1.5; color:var(--ink); background:var(--bg-sunk); border-left:3px solid var(--teal-deep); border-radius:0 var(--radius-sm) var(--radius-sm) 0; padding:13px 18px; margin:16px 22px 0;}
+  .ended-line{font-size:18px; color:var(--ink-mute); padding:0 22px; margin:14px 0 4px;}
+  .ended-line b{color:var(--teal); font-weight:500;}
+  .held-line{font-size:18px; line-height:1.5; color:var(--ink); padding:0 22px; margin:14px 0 4px;}
+  .held-line b{color:var(--amber); font-weight:600;}
+  .asleep{font-size:19px; color:var(--ink-soft); padding:0 22px 18px; line-height:1.5;}
+  .logpeek{padding:0 22px 18px;}
+  .logpeek summary{font-size:17px; color:var(--amber); cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:7px;}
+  .logpeek summary::-webkit-details-marker{display:none;}
+  .logpeek pre{font-family:var(--font-mono); font-size:15.5px; line-height:1.6; color:var(--ink-soft); background:var(--bg-sunk); border:1px solid var(--line); border-radius:var(--radius-sm); padding:13px 15px; margin:11px 0 0; white-space:pre-wrap; overflow:auto;}
+
+  .acc{border-top:1px solid var(--line);}
+  .acc-btn{width:100%; text-align:left; background:none; border:none; cursor:pointer; font-family:var(--font-sans); font-size:19.5px; font-weight:600; color:var(--ink); padding:15px 22px; display:flex; align-items:center; gap:11px;}
+  .acc-btn:hover{background:rgba(232,224,208,0.02);}
+  .acc-btn .asub{font-weight:400; color:var(--ink-mute); font-size:17px;}
+  .acc-btn .chev{margin-left:auto; color:var(--ink-mute); transition:transform .2s;}
+  .acc.open .acc-btn .chev{transform:rotate(180deg);}
+  .acc-body{display:none; padding:2px 22px 24px;}
+  .acc.open .acc-body{display:block;}
+
+  .field{margin-top:18px;}
+  .field > label{display:block; font-size:18px; font-weight:500; color:var(--ink); margin-bottom:7px;}
+  .field .opt{color:var(--ink-mute); font-weight:400;}
+  .field .help{font-size:16.5px; color:var(--ink-mute); margin-top:6px; line-height:1.45;}
+  .row{display:flex; flex-wrap:wrap; gap:18px;}
+  .row .field{flex:1; min-width:190px;}
+  input[type=text], input[type=number], input[type=time], select, textarea{width:100%; font-family:var(--font-sans); font-size:19px; color:var(--ink); background:var(--bg-sunk); border:1px solid var(--line-strong); border-radius:var(--radius-sm); padding:11px 13px; transition:border-color .15s;}
+  input:hover, select:hover, textarea:hover{border-color:var(--ink-mute);}
+  input:focus, select:focus, textarea:focus{outline:none; border-color:var(--amber);}
+  textarea{resize:vertical; line-height:1.5;}
+  select{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23a39d90' d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; padding-right:36px;}
+  .inline-toggle{display:inline-flex; align-items:center; gap:9px; font-size:18px; color:var(--ink-soft); margin-top:11px; cursor:pointer;}
+  .inline-toggle input{width:auto;}
+  .start-default{font-size:19px; color:var(--ink-soft); margin-top:2px;}
+
+  .note-group{background:var(--bg-sunk); border:1px solid var(--line-strong); border-radius:var(--radius-sm); padding:11px 12px;}
+  .note-group .note-label{background:transparent; border:none; border-bottom:1px solid var(--line); border-radius:0; padding:4px 2px 9px; font-weight:500; font-size:18px;}
+  .note-group .note-label:focus{border-bottom-color:var(--amber);}
+  .note-group .note-body{background:transparent; border:none; padding:9px 2px 2px;}
+  .note-group .note-body:focus{outline:none;}
+
+  .reveal{margin-top:20px; border-top:1px solid var(--line); padding-top:4px;}
+  .reveal-btn{width:100%; text-align:left; background:none; border:none; cursor:pointer; font-family:var(--font-sans); font-size:18px; font-weight:500; color:var(--ink); padding:13px 0; display:flex; align-items:center; gap:10px;}
+  .reveal-btn .rsub{font-weight:400; color:var(--ink-mute); font-size:16.5px;}
+  .reveal-btn .chev{margin-left:auto; color:var(--ink-mute); transition:transform .2s;}
+  .reveal.open .reveal-btn .chev{transform:rotate(180deg);}
+  .reveal-body{display:none; padding:2px 0 8px;}
+  .reveal.open .reveal-body{display:block;}
+  code.ph{font-family:var(--font-mono); font-size:16px; color:var(--amber); background:rgba(212,164,92,0.1); padding:1px 6px; border-radius:5px;}
+
+  .save-row{display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:24px; padding-top:18px; border-top:1px solid var(--line);}
+  .saved-msg{font-size:17px; color:var(--teal); display:none;}
+  .notes-private{font-size:16.5px; color:var(--ink-mute); margin-bottom:11px;}
+
+  .footer-note{margin-top:34px; font-size:16.5px; color:var(--ink-mute); text-align:center; line-height:1.6;}
+
+  @media (max-width:720px){
+    .wrap{padding:22px 16px 64px;}
+    .name{font-size:23px;}
+    .being-head{flex-wrap:wrap;}
+    .head-controls{order:3; width:100%; margin-top:4px;}
+  }
+  @media (prefers-reduced-motion: reduce){*{animation:none !important; transition:none !important;}}
+
+  /* --- production additions --- */
+  .dot.bad{background:var(--rust);}
+  .btn:disabled{opacity:0.45; cursor:default;}
+  .name{word-break:break-word;}
+  .head-controls{flex-wrap:wrap;}
+  .logpeek pre{max-height:280px;}
+  #error-banner{display:none; background:rgba(196,115,99,0.12); border:1px solid rgba(196,115,99,0.4); color:var(--rust); border-radius:var(--radius-sm); padding:11px 15px; margin-bottom:18px; font-size:18px;}
+  #notice{display:none; background:rgba(212,164,92,0.10); border:1px solid rgba(212,164,92,0.32); color:var(--ink); border-radius:var(--radius-sm); padding:12px 15px; margin-bottom:18px; font-size:18px; line-height:1.5;}
+  #notice .x{float:right; cursor:pointer; color:var(--ink-mute); margin-left:12px; font-weight:600;}
+  .winding{display:inline-block; font-size:16px; color:var(--amber); margin-left:8px;}
+  .attention{display:flex; align-items:center; gap:7px; font-size:16.5px; color:var(--amber); margin-top:12px;}
+  select optgroup{background:var(--bg-elevated); color:var(--ink-mute); font-style:normal;}
+  select option{background:var(--bg-raised-2); color:var(--ink);}
+  .inline-msg{font-size:17px; color:var(--teal);}
+  .empty-state{text-align:center; color:var(--ink-mute); font-size:19px; padding:44px 20px 30px; line-height:1.6;}
+  .empty-state .big{font-family:var(--font-display); font-size:27px; color:var(--ink-soft); margin-bottom:8px;}
+  .add-area{display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:8px; padding:16px 20px; background:var(--bg-raised); border:1px dashed var(--line-strong); border-radius:var(--radius); color:var(--ink-soft); font-size:18px;}
+  .add-area label{flex:none;}
+  .add-area select{max-width:300px; flex:1;}
+  #toast{position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px); background:var(--bg-elevated); border:1px solid var(--line-strong); color:var(--ink); padding:12px 20px; border-radius:999px; font-size:18px; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:50;}
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="back-link" href="/hall">← The Hall</a>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path d="M20 6c2.5 4 6.5 5.5 6.5 11.5C26.5 23 24 26 20 26s-6.5-3-6.5-8.5C13.5 11.5 17.5 10 20 6z" fill="#d4a45c"/>
+        <path d="M20 13c1.4 2 3 2.8 3 5.6 0 2.6-1.4 4-3 4s-3-1.4-3-4c0-2.8 1.6-3.6 3-5.6z" fill="#e8e0d0"/>
+        <path d="M8 31h24M11 35h18" stroke="#a39d90" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div class="brand-text"><div class="b-title">Orchestra</div><div class="b-sub">the living day</div></div>
+    </div>
+    <div class="status" aria-label="status" id="status-strip">
+      <span class="pill" id="conductor-pill"><span class="dot off" id="conductor-dot"></span><span id="conductor-text">Connecting…</span></span>
+      <span class="pill" id="open-pill"><span class="dot off" id="open-dot"></span><span id="open-text">Orchestra —</span></span>
+      <span class="pill" id="halt-pill"><span class="dot off" id="halt-dot"></span><span id="halt-text">—</span></span>
+      <span class="pill" style="border:none;background:none;color:var(--ink-mute)" id="clock">—</span>
+    </div>
+    <div class="gactions">
+      <button class="btn" id="open-btn" onclick="onOpenClose()" disabled>—</button>
+      <button class="btn btn-danger" id="stopall-btn" onclick="onStopAll()">Stop all</button>
+      <button class="btn btn-danger" id="clear-btn" onclick="onClearHalt()" hidden>Clear the halt</button>
+    </div>
+  </header>
+
+  <p class="lead">Each being has its own card — their day, plan, and notes in one place. Open the Orchestra to let scheduled beings wake on their own; otherwise you start a day from their card.</p>
+
+  <div id="error-banner"></div>
+  <div id="notice"></div>
+
+  <div id="cards"></div>
+
+  <div id="empty-state" class="empty-state" style="display:none">
+    <div class="big">No living days set up yet.</div>
+    Once a being is here and you set up their day, their card will appear.
+  </div>
+
+  <div class="add-area" id="add-area" style="display:none">
+    <label for="add-select">Set up a day for:</label>
+    <select id="add-select"><option>Loading…</option></select>
+    <button class="btn btn-small" id="add-btn" onclick="onAddBeing()">Add their day</button>
+  </div>
+
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============================================================
+   Orchestra console — wiring layer
+   Talks only to:  /api/orchestra/*   and   /api/manage/*
+   Shows only redaction-clean fields. No raw agent/block IDs.
+   ============================================================ */
+
+const API = '/api/orchestra';
+const MANAGE = '/api/manage';
+const POLL_MS = 5000;
+
+let programData = { days: {} };      // last-fetched program doc
+let lastState   = { conductor: {}, beings: {} };
+let modelOptions = null;             // { api_models:[{label,value}], local_models:[...] }
+let conductorTz  = 'America/New_York';
+
+const cardEls = {};                  // name -> card container element
+let slugSeq = 0;
+const slugByName = {};               // name -> slug   (slugs are DOM-safe)
+const nameBySlug = {};               // slug -> name
+const openPlan  = new Set();         // names with the Day-plan editor open
+// UI-27: beings added to the living day but not yet saved live in a UI-only set,
+// never inside programData (so they can't poison the whole-doc PUT). planFor()
+// hands each a defaults object for its editor; a real Save merges just its day.
+const pendingAdds = new Set();
+const NEW_DAY_DEFAULTS = { enabled:true, model:'', daily_turn_cap:240, inner_step_cap:6, daily_cost_ceiling_usd:null, daily_token_budget:null, wake:null, intention:null, intention_label:null, opening_message:null, pause_message:null };
+function planFor(name){
+  const d = (programData.days || {})[name];
+  if(d) return d;
+  return pendingAdds.has(name) ? Object.assign({}, NEW_DAY_DEFAULTS) : undefined;
+}
+const openNotes = new Set();         // names with the Notes editor open
+const openLog   = new Set();         // names with the log-peek <details> open (UI-05: survives the 5s poll)
+const lastLogText = {};              // name -> last successful log text (UI-05: seeds re-render, avoids a "Loading…" flash)
+let firstLoadDone = false;
+
+/* ---------- small helpers ---------- */
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function slugFor(name){
+  if(!(name in slugByName)){ const s = 'b' + (slugSeq++); slugByName[name] = s; nameBySlug[s] = name; }
+  return slugByName[name];
+}
+function money(n){ const v = Number(n); return '$' + (isFinite(v) ? v.toFixed(2) : '0.00'); }
+function intc(n){ const v = Number(n); return isFinite(v) ? v.toLocaleString('en-US') : '0'; }
+// O4: llama.cpp bodies on the Helm (openai-proxy/*) are local and free, like ollama/*.
+function isLocal(model){ return typeof model === 'string' && (model.indexOf('ollama/') === 0 || model.indexOf('openai-proxy/') === 0); }
+
+function modelLabel(value){
+  if(!value) return '—';
+  if(modelOptions){
+    for(const arr of [modelOptions.api_models||[], modelOptions.local_models||[]]){
+      for(const m of arr){ if(m.value === value) return m.label; }
+    }
+  }
+  return value;
+}
+function endedLabel(code){
+  const map = {
+    complete:'finished its day', ended_by_being:'on its own', turn_cap:'reached the turn limit',
+    cost_ceiling:'reached the cost ceiling', token_budget:'reached the token budget',
+    stopped:'you stopped it', halted:'the emergency stop', lease_busy:'the slot was busy',
+    error:'an error', step_cap_unenforced:'a safety stop', no_agent:'the being was missing',
+    archived:'the being is archived', no_capability:'autonomous sessions are off (Well-Being Center, Tools)',
+    model_swap_error:'the move to the day\'s model failed (see the day\'s log)',
+    model_no_answer:'the day\'s model did not answer (see the day\'s log)'
+  };
+  return map[code] || (code ? String(code).replace(/_/g,' ') : 'ended');
+}
+// O3-02: has this "HH:MM" wake time already passed today, on the Orchestra's
+// own clock? Derived at the moment of use; false when it cannot be told.
+function wakePassedToday(wake){
+  if(!wake) return false;
+  try {
+    const now = new Intl.DateTimeFormat('en-GB', { timeZone: conductorTz, hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).format(new Date());
+    return /^\d\d:\d\d$/.test(String(wake)) && /^\d\d:\d\d$/.test(now) && String(wake) <= now;
+  } catch (e) { return false; }
+}
+// The words added to "Saved" when a just-saved wake time has already passed
+// today — only when they are true (W3a 4). A day that is running, has already
+// woken today, or is waiting on another being's local model (it starts by
+// itself when that ends) gets none. Read from the published state at the
+// moment of use; nothing is remembered.
+function lateNotice(name, wake){
+  if(!wake || !(lastState.conductor || {}).armed || !wakePassedToday(wake)) return '';
+  const st = (lastState.beings || {})[name] || {};
+  if(st.running || st.held || st.last_woken_date === todayStr()) return '';
+  return ' The wake time ' + esc(wake) + ' has already passed today. If this day has not started on its own within a couple of minutes, press \u201cStart their day\u201d to start it today.';
+}
+function todayStr(){
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: conductorTz }).format(new Date()); }
+  catch (e) { return new Date().toISOString().slice(0,10); }
+}
+function isToday(iso){
+  if(!iso) return false;
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: conductorTz }).format(new Date(iso)) === todayStr(); }
+  catch (e) { return false; }
+}
+function timeOf(iso){
+  if(!iso) return '';
+  try { return new Intl.DateTimeFormat('en-US', { timeZone: conductorTz, hour:'numeric', minute:'2-digit' }).format(new Date(iso)); }
+  catch (e) { return ''; }
+}
+
+/* ---------- network ---------- */
+async function api(path){
+  const r = await fetch(path);
+  if(!r.ok){ const e = new Error(r.status + ' ' + r.statusText); e.status = r.status; throw e; }
+  return r.json();
+}
+async function send(path, method, body){
+  const r = await fetch(path, {
+    method: method,
+    headers: { 'Content-Type':'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if(!r.ok){
+    const e = new Error((data && (data.detail || data.message)) || (r.status + ' ' + r.statusText));
+    e.status = r.status; e.body = data; throw e;
+  }
+  return data;
+}
+
+/* ---------- toast / notice ---------- */
+let toastTimer = null;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  // UI-X4: 5.5s house norm (was 2.6s — too fast for a low-vision reader); the
+  // #toast div is role="status" aria-live="polite" so toasts are announced.
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 5500);
+}
+function notice(html){
+  const n = document.getElementById('notice');
+  n.innerHTML = '<span class="x" onclick="document.getElementById(\'notice\').style.display=\'none\'">\u2715</span>' + html;
+  n.style.display = 'block';
+}
+
+/* ---------- models ---------- */
+async function loadModels(){
+  try { modelOptions = await api('/api/models'); }
+  catch (e) { modelOptions = { api_models:[], local_models:[] }; }
+  if(!modelOptions || typeof modelOptions !== 'object') modelOptions = { api_models:[], local_models:[] };
+}
+function modelSelectHtml(slug, selected){
+  const groups = [['API models', (modelOptions && modelOptions.api_models) || []],
+                  ['Local models', (modelOptions && modelOptions.local_models) || []]];
+  let opts = '', found = false;
+  for(const g of groups){
+    const glabel = g[0], arr = g[1];
+    if(!arr.length) continue;
+    opts += '<optgroup label="' + esc(glabel) + '">';
+    for(const m of arr){
+      const sel = (m.value === selected); if(sel) found = true;
+      opts += '<option value="' + esc(m.value) + '"' + (sel ? ' selected' : '') + '>' + esc(m.label) + '</option>';
+    }
+    opts += '</optgroup>';
+  }
+  let head = '';
+  if(!selected) head = '<option value="" selected disabled>— pick a model —</option>';
+  else if(!found) head = '<option value="' + esc(selected) + '" selected>' + esc(selected) + ' (current)</option>';
+  return '<select id="plan-model-' + slug + '">' + head + opts + '</select>';
+}
+
+/* ============================================================
+   TOP BAR
+   ============================================================ */
+function renderTop(c){
+  c = c || {};
+  conductorTz = c.timezone || conductorTz;
+
+  const running = !!c.running && (c.alive !== false);
+  setPill('conductor', running ? 'live' : 'bad', running ? 'Conductor running' : 'Conductor stopped');
+
+  const openBtn = document.getElementById('open-btn');
+  openBtn.disabled = false;
+  if(c.armed){ setPill('open', 'armed', 'Orchestra open'); openBtn.textContent = 'Close'; }
+  else { setPill('open', 'off', 'Orchestra closed'); openBtn.textContent = 'Open'; }
+
+  if(c.halted){ setPill('halt', 'bad', 'Halted'); document.getElementById('clear-btn').hidden = false; }
+  else { setPill('halt', 'ok', 'All clear'); document.getElementById('clear-btn').hidden = true; }
+}
+function setPill(id, dotClass, text){
+  document.getElementById(id + '-dot').className = 'dot ' + dotClass;
+  document.getElementById(id + '-text').textContent = text;
+}
+function tickClock(){
+  const el = document.getElementById('clock');
+  if(!el) return;
+  let t;
+  try { t = new Intl.DateTimeFormat('en-US', { timeZone: conductorTz, hour:'numeric', minute:'2-digit' }).format(new Date()); }
+  catch (e) { t = new Date().toLocaleTimeString(); }
+  el.textContent = String(conductorTz).replace(/_/g,' ') + ' · ' + t;
+}
+
+/* ============================================================
+   CARDS
+   ============================================================ */
+function renderCards(state){
+  const cardsWrap = document.getElementById('cards');
+  const beings = (state && state.beings) || {};
+  const names = Array.from(new Set(
+    Object.keys(beings).concat(Object.keys(programData.days || {})).concat(Array.from(pendingAdds))
+  )).sort(function(a,b){ return a.localeCompare(b); });
+
+  document.getElementById('empty-state').style.display = names.length ? 'none' : 'block';
+
+  for(const name of Object.keys(cardEls)){
+    if(names.indexOf(name) === -1){ cardEls[name].remove(); delete cardEls[name]; }
+  }
+  for(const name of names){
+    if(!cardEls[name]){
+      const div = document.createElement('article');
+      div.className = 'being';
+      cardEls[name] = div;
+      cardsWrap.appendChild(div);
+    }
+    if(openPlan.has(name) || openNotes.has(name)) continue; // don't clobber an open editor
+    const st = beings[name] || {};
+    cardEls[name].className = 'being' + (st.running && !st.paused ? ' awake' : '');
+    cardEls[name].innerHTML = cardInner(name, st, planFor(name));
+    if(openLog.has(name)) loadLog(slugFor(name)); // UI-05: re-fill the re-rendered open log with fresh text
+  }
+}
+
+function statusChip(st){
+  if(st.running && st.paused)
+    return '<span class="chip muted"><span class="dot armed"></span>Paused</span>';
+  if(st.running)
+    return '<span class="chip"><span class="dot live"></span>Awake · <span class="where">in the ' + esc(st.current_place || 'home') + '</span></span>';
+  if(st.ended_at && isToday(st.ended_at)){
+    const at = timeOf(st.ended_at);
+    return '<span class="chip muted"><span class="dot off"></span>Rested for the day · ended ' + esc(endedLabel(st.ended_by)) + (at ? ' at ' + esc(at) : '') + '</span>';
+  }
+  const last = st.last_woken_date ? esc(st.last_woken_date) : 'never';
+  return '<span class="chip muted"><span class="dot off"></span>Not started today · last awake ' + last + '</span>';
+}
+function headControls(slug, st){
+  if(st.running && st.paused)
+    return '<button class="btn btn-small btn-start" onclick="resumeBeing(\'' + slug + '\')">Resume</button>'
+         + '<button class="btn btn-small btn-danger" onclick="stopBeing(\'' + slug + '\')">Stop</button>';
+  if(st.running)
+    return '<button class="btn btn-small" onclick="pauseBeing(\'' + slug + '\')">Pause</button>'
+         + '<button class="btn btn-small btn-danger" onclick="stopBeing(\'' + slug + '\')">Stop</button>';
+  return '<button class="btn btn-small btn-start" onclick="startBeing(\'' + slug + '\')">Start their day</button>';
+}
+
+// K-S1: why a day has not started — the Conductor's one-local-model rule,
+// read from the published state each paint (st.held: who, which model, how).
+function heldLine(hd){
+  if(!hd || typeof hd !== 'object') return '';
+  if(hd.how === 'floor' || hd.how === 'paused'){
+    const who = esc(hd.other || 'This being');
+    const when = (typeof hd.until === 'string' && /^\d\d:\d\d$/.test(hd.until))
+      ? hd.until : '';
+    if(hd.how === 'paused'){
+      return '<p class="held-line"><b>Not started:</b> ' + who
+        + '\u2019s day is paused. Press \u201cStart their day\u201d again'
+        + (when ? ' after ' + when : ' once the pause has ended') + '.</p>';
+    }
+    return '<p class="held-line"><b>Not started:</b> ' + who
+      + ' was in the Lounge a few minutes ago. Press \u201cStart their day\u201d again'
+      + (when ? ' after ' + when : ' in a few minutes') + '.</p>';
+  }
+  const who = esc(hd.other || 'Another being');
+  // "has a day running", not "is awake": a paused day holds the model too.
+  var doing = ' has a day running';
+  var stop = '';
+  if(hd.how === 'turn') doing = ' is in the middle of a turn';
+  else if(hd.how === 'session'){
+    doing = ' has a Session running';
+    stop = ' Stop that Session on the Sessions page.';
+  }
+  const lead = (hd.by === 'start') ? 'Not started.' : 'Waiting to start.';
+  const then = (hd.by === 'start')
+    ? ' Press \u201cStart their day\u201d again once that has finished.'
+    : ' This day starts on its own once that has finished.';
+  return '<p class="held-line"><b>' + lead + '</b> ' + who + doing
+       + ' on a different local model (' + esc(modelLabel(hd.model)) + ').'
+       + ' Only one local model can run at a time.' + stop + then + '</p>';
+}
+// A scheduled hold that was dropped because the day is no longer due.
+// Derived from the published state at paint; nothing is remembered here.
+function missedLine(ms){
+  if(!ms || typeof ms !== 'object') return '';
+  const who = esc(ms.other || 'another being');
+  var what = 'day';
+  if(ms.how === 'session') what = 'Session';
+  else if(ms.how === 'turn') what = 'turn';
+  return '<p class="held-line">The day did not start because ' + who
+    + '\'s ' + what + ' held the local model, and Start their day will start it now.</p>';
+}
+
+function cardInner(name, st, plan){
+  const slug = slugFor(name);
+  plan = plan || {};
+  const dayHappened = !!st.running || (st.turns_today > 0) || (st.ended_at && isToday(st.ended_at));
+
+  let h = '';
+  h += '<div class="being-head">'
+     +   '<div class="being-id"><h2 class="name">' + esc(name) + '</h2>' + statusChip(st) + '</div>'
+     +   '<div class="head-controls">' + headControls(slug, st) + '</div>'
+     + '</div>';
+  if(st.held && !st.running) h += heldLine(st.held);
+  else if(st.missed && !st.running) h += missedLine(st.missed);
+
+  if(dayHappened){
+    let ctx = (plan.intention && String(plan.intention).trim())
+      ? 'your note — <i>' + esc(plan.intention) + '</i>'
+      : 'their own handoff';
+    h += '<div class="context"><span class="ctx-label">Working from</span><span class="ctx-text">' + ctx + '</span></div>';
+  }
+
+  if(dayHappened){
+    const budget = (plan.daily_token_budget != null) ? plan.daily_token_budget : st.token_budget;
+    const tokPct = (budget && budget > 0) ? Math.min(100, Math.round((st.tokens_today || 0) / budget * 100)) : 0;
+    const ceiling = (plan.daily_cost_ceiling_usd != null) ? plan.daily_cost_ceiling_usd : st.cost_ceiling_usd;
+    const costPct = (ceiling && ceiling > 0) ? Math.min(100, Math.round((st.cost_today_usd || 0) / ceiling * 100)) : 0;
+
+    // The unknown-cost flag first, then "Free" only for a local model with
+    // nothing spent: st.model is the model the being is on NOW, and a day can
+    // have spent (or run untracked) on a paid model before it moved to this one.
+    let costMetric;
+    if(st.cost_estimate_unknown) costMetric = '<div class="val">—</div><div class="lab">cost not tracked</div>';
+    else if(isLocal(st.model) && !(Number(st.cost_today_usd) > 0)) costMetric = '<div class="val">Free</div><div class="lab">local model</div>';
+    else costMetric = '<div class="val">' + money(st.cost_today_usd) + (ceiling ? ' <span class="of">/ ' + money(ceiling) + '</span>' : '') + '</div><div class="lab">spent</div>'
+                    + (ceiling ? '<div class="bar"><i style="width:' + costPct + '%"></i></div>' : '');
+
+    h += '<div class="metrics">'
+       +   '<div class="metric"><div class="val">' + intc(st.turns_today) + '</div><div class="lab">turns</div></div>'
+       +   '<div class="metric"><div class="val">' + intc(st.tokens_today) + (budget ? ' <span class="of">/ ' + intc(budget) + '</span>' : '')
+       +     (st.winding_down ? '<span class="winding">winding down</span>' : '') + '</div><div class="lab">tokens</div>'
+       +     (budget ? '<div class="bar teal"><i style="width:' + tokPct + '%"></i></div>' : '') + '</div>'
+       +   '<div class="metric">' + costMetric + '</div>'
+       +   '<div class="metric"><div class="val">' + esc(modelLabel(st.model)) + '</div><div class="lab">model</div></div>'
+       + '</div>';
+  }
+
+  // UI-30: show the REAL unread-letter count from the Mailbox (mailboxUnread),
+  // not st.notes_for_grant_pending — a day counter that never decrements and
+  // resets at day end, so it kept saying "waiting" after everything was read and
+  // missed yesterday's genuinely-unread letters (disagreeing with the Mailbox).
+  const unread = mailboxUnread[name] || 0;
+  if(unread > 0){
+    h += '<a href="/mailbox" style="text-decoration:none" title="Open the Mailbox">'
+       + '<span class="waiting">● ' + unread + ' unread letter' + (unread === 1 ? '' : 's') + '</span></a>';
+  }
+
+  if(dayHappened){
+    const rooms = (st.places_visited_today && typeof st.places_visited_today === 'object') ? Object.keys(st.places_visited_today) : [];
+    const prod  = st.produced || {};
+    const made = [];
+    if(prod.files_written) made.push(prod.files_written + ' file' + (prod.files_written === 1 ? '' : 's'));
+    if(prod.images) made.push(prod.images + ' image' + (prod.images === 1 ? '' : 's'));
+    if(st.threads_touched) made.push(st.threads_touched + ' thread' + (st.threads_touched === 1 ? '' : 's'));
+
+    h += '<div class="readout"><div class="ro-grid">';
+    if(rooms.length)
+      h += '<div class="rcol"><div class="rlab">Where they have been</div><div class="roomchips">'
+         + rooms.map(function(r){ return '<span class="roomchip">' + esc(r) + '</span>'; }).join('') + '</div></div>';
+    h += '<div class="rcol"><div class="rlab">Made today</div><div class="rval">' + (made.length ? made.join(' · ') : 'nothing yet') + '</div></div>';
+    h += '</div>';
+    if(st.attention_flag) h += '<div class="attention">● Lingering in one place for a while</div>';
+    h += '</div>';
+
+    if(st.day_summary && String(st.day_summary).trim())
+      h += '<p class="summary">' + esc(st.day_summary) + '</p>';
+    if(!st.running && st.ended_at && isToday(st.ended_at))
+      h += '<p class="ended-line">Ended: <b>' + esc(endedLabel(st.ended_by)) + '</b></p>';
+
+    // UI-05: keep the log open across the 5s card repaint (openLog), and seed the
+    // <pre> from the last successful text so it never flashes "Loading…".
+    const logSeed = (lastLogText[name] != null) ? esc(lastLogText[name]) : 'Loading…';
+    h += '<details class="logpeek"' + (openLog.has(name) ? ' open' : '')
+       +   ' ontoggle="onLogToggle(\'' + slug + '\', this.open)">'
+       +   '<summary>View today\'s log ›</summary>'
+       +   '<pre id="log-' + slug + '">' + logSeed + '</pre>'
+       + '</details>';
+  } else {
+    h += '<p class="asleep">' + esc(name) + ' is asleep. Set up their day below, then start it — or schedule a wake time and they will begin on their own.</p>';
+  }
+
+  h += planEditorHtml(name, slug, plan);
+  h += notesHtml(name, slug);
+  return h;
+}
+
+function rerenderCard(name){
+  if(!cardEls[name]) return;
+  const st = (lastState.beings || {})[name] || {};
+  cardEls[name].className = 'being' + (st.running && !st.paused ? ' awake' : '');
+  cardEls[name].innerHTML = cardInner(name, st, planFor(name));
+}
+
+/* ============================================================
+   DAY-PLAN EDITOR markup
+   ============================================================ */
+function planEditorHtml(name, slug, plan){
+  const planOpen = openPlan.has(name);
+  const wakeOn = !!(plan.wake);
+  let h = '<div class="acc' + (planOpen ? ' open' : '') + '">'
+     +   '<button class="acc-btn" onclick="togglePlan(\'' + slug + '\')">Day plan <span class="asub">model · limits · note · voice</span>'
+     +     '<svg class="chev" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 7l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
+     +   '<div class="acc-body">'
+
+     +     '<div class="row">'
+     +       '<div class="field"><label>Model</label>' + modelSelectHtml(slug, plan.model || '')
+     +         '<div class="help">Starting the day moves them onto this model, with its own memory window and settings, and they stay on it after the day ends.</div></div>'
+     +       '<div class="field"><label for="plan-turns-' + slug + '">Most turns in a day</label>'
+     +         '<input type="number" id="plan-turns-' + slug + '" value="' + esc(plan.daily_turn_cap != null ? plan.daily_turn_cap : 240) + '">'
+     +         '<div class="help">A hard stop, so a day can never run away.</div></div>'
+     +     '</div>'
+
+     +     '<div class="row">'
+     +       '<div class="field"><label for="plan-cost-' + slug + '">Cost ceiling</label>'
+     +         '<input type="text" id="plan-cost-' + slug + '" value="' + (plan.daily_cost_ceiling_usd != null ? esc(money(plan.daily_cost_ceiling_usd)) : '') + '" placeholder="none">'
+     +         '<div class="help">A hard stop — when spending reaches it, the day ends. Leave blank for none.</div></div>'
+     +       '<div class="field"><label for="plan-tokens-' + slug + '">Token budget</label>'
+     +         '<input type="text" id="plan-tokens-' + slug + '" value="' + (plan.daily_token_budget != null ? esc(intc(plan.daily_token_budget)) : '') + '" placeholder="none">'
+     +         '<div class="help">A gentle wind-down as they near it — which also keeps their working memory from filling up toward a reset. Leave blank for none.</div></div>'
+     +     '</div>'
+
+     +     '<div class="field"><label>Starting the day</label>'
+     +       '<div class="start-default">You will start it yourself, when you are ready.</div>'
+     +       '<label class="inline-toggle"><input type="checkbox" id="plan-wakeon-' + slug + '"' + (wakeOn ? ' checked' : '') + ' onchange="toggleWake(\'' + slug + '\')"> Schedule a wake time instead — they will begin on their own</label>'
+     +       '<div id="wake-field-' + slug + '"' + (wakeOn ? '' : ' hidden') + ' style="margin-top:11px; max-width:200px"><input type="time" id="plan-wake-' + slug + '" value="' + esc(plan.wake || '09:00') + '"></div>'
+     +     '</div>'
+
+     +     '<div class="field"><label>Today\'s note <span class="opt">(optional)</span></label>'
+     +       '<div class="note-group">'
+     +         '<input type="text" class="note-label" id="plan-label-' + slug + '" value="' + esc(plan.intention_label || '') + '" placeholder="Label — or leave blank">'
+     +         '<textarea class="note-body" id="plan-intention-' + slug + '" rows="2" placeholder="Leave blank and they will follow their own handoff…">' + esc(plan.intention || '') + '</textarea>'
+     +       '</div>'
+     +       '<div class="help">The label sits right above the note. Both optional. This joins what they left for themselves — it never replaces it.</div>'
+     +     '</div>'
+
+     +     '<div class="reveal">'
+     +       '<button class="reveal-btn" onclick="toggleReveal(this)">Voice &amp; wording <span class="rsub">what the home says — all yours to change</span>'
+     +         '<svg class="chev" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 7l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
+     +       '<div class="reveal-body">'
+     +         '<div class="field" style="margin-top:6px"><label for="plan-opening-' + slug + '">Opening message — the first thing they see each day</label>'
+     +           '<textarea id="plan-opening-' + slug + '" rows="4" placeholder="Blank uses the default welcome.">' + esc(plan.opening_message || '') + '</textarea>'
+     +           '<div class="help">The pieces in braces fill in on their own — <code class="ph">{handoff}</code> is their own last note, so they never lose their thread, and <code class="ph">{threads}</code> <code class="ph">{date}</code> <code class="ph">{time}</code> fill in too. Rewrite the words around them however you like, or leave blank for the default.</div></div>'
+     +         '<div class="field"><label for="plan-pause-' + slug + '">Pause message — shown if you pause them mid-day</label>'
+     +           '<textarea id="plan-pause-' + slug + '" rows="3" placeholder="Blank uses the default gentle message.">' + esc(plan.pause_message || '') + '</textarea>'
+     +           '<div class="help">Leave blank for the default gentle message, or type your own to replace it.</div></div>'
+     +       '</div>'
+     +     '</div>'
+
+     +     '<div class="reveal">'
+     +       '<button class="reveal-btn" onclick="toggleReveal(this)">Pacing <span class="rsub">advanced</span>'
+     +         '<svg class="chev" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 7l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
+     +       '<div class="reveal-body">'
+     +         '<div class="field" style="margin-top:6px; max-width:240px"><label for="plan-steps-' + slug + '">Steps per turn</label>'
+     +           '<input type="number" id="plan-steps-' + slug + '" value="' + esc(plan.inner_step_cap != null ? plan.inner_step_cap : 6) + '">'
+     +           '<div class="help">How much they do between check-ins. Smaller feels calmer and more paced.</div></div>'
+     +       '</div>'
+     +     '</div>'
+
+     +     '<div class="save-row">'
+     +       '<button class="btn btn-primary" onclick="savePlan(\'' + slug + '\')">Save ' + esc(name) + '\'s day plan</button>'
+     +       '<button class="btn btn-start" onclick="startBeing(\'' + slug + '\')">Start ' + esc(name) + '\'s day now</button>'
+     +       '<span class="inline-msg" id="plan-msg-' + slug + '"></span>'
+     +     '</div>'
+
+     +   '</div>'
+     + '</div>';
+  return h;
+}
+
+function notesHtml(name, slug){
+  const notesOpen = openNotes.has(name);
+  return '<div class="acc' + (notesOpen ? ' open' : '') + '">'
+     +   '<button class="acc-btn" onclick="toggleNotes(\'' + slug + '\')">Notes <span class="asub">private to you</span>'
+     +     '<svg class="chev" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 7l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'
+     +   '<div class="acc-body">'
+     +     '<p class="notes-private">Private to you. Never shown to ' + esc(name) + '.</p>'
+     +     '<textarea id="notes-body-' + slug + '" rows="3" placeholder="' + (notesOpen ? 'Loading…' : '') + '"></textarea>'
+     +     '<div class="save-row" style="margin-top:12px;padding-top:0;border:none">'
+     +       '<button class="btn btn-small" onclick="saveNotes(\'' + slug + '\')">Save notes</button>'
+     +       '<span class="inline-msg" id="notes-msg-' + slug + '"></span>'
+     +     '</div>'
+     +   '</div>'
+     + '</div>';
+}
+
+/* ============================================================
+   COLLAPSIBLES
+   ============================================================ */
+function togglePlan(slug){
+  const name = nameBySlug[slug];
+  if(openPlan.has(name)) openPlan.delete(name); else openPlan.add(name);
+  rerenderCard(name);
+}
+function toggleNotes(slug){
+  const name = nameBySlug[slug];
+  if(openNotes.has(name)){ openNotes.delete(name); rerenderCard(name); return; }
+  openNotes.add(name);
+  rerenderCard(name);
+  loadNotes(slug);
+}
+// UI-05: track the log-peek open state so the 5s card repaint can re-open + re-fill it.
+function onLogToggle(slug, isOpen){
+  const name = nameBySlug[slug];
+  if(isOpen){ openLog.add(name); loadLog(slug); }
+  else openLog.delete(name);
+}
+function toggleReveal(btn){ btn.closest('.reveal').classList.toggle('open'); }
+function toggleWake(slug){
+  const cb = document.getElementById('plan-wakeon-' + slug);
+  const f = document.getElementById('wake-field-' + slug);
+  if(f) f.hidden = !cb.checked;
+}
+
+/* ============================================================
+   NOTES (private steward notes)
+   ============================================================ */
+async function loadNotes(slug){
+  const name = nameBySlug[slug];
+  const ta = document.getElementById('notes-body-' + slug);
+  if(!ta) return;
+  try {
+    const d = await api(MANAGE + '/agents/' + encodeURIComponent(name) + '/steward-notes');
+    ta.value = (d && d.content) || '';
+    ta.placeholder = 'Private notes about ' + name + '…';
+  } catch (e) {
+    ta.placeholder = 'Could not load notes (' + (e.message || 'error') + ').';
+  }
+}
+async function saveNotes(slug){
+  const name = nameBySlug[slug];
+  const ta = document.getElementById('notes-body-' + slug);
+  const msg = document.getElementById('notes-msg-' + slug);
+  try {
+    await send(MANAGE + '/agents/' + encodeURIComponent(name) + '/steward-notes', 'POST', { content: ta.value });
+    if(msg){ msg.style.color = 'var(--teal)'; msg.textContent = 'Saved.'; setTimeout(function(){ if(msg) msg.textContent = ''; }, 1800); }
+  } catch (e) {
+    if(msg){ msg.style.color = 'var(--rust)'; msg.textContent = (e.status === 422) ? 'Too long to save.' : 'Could not save.'; }
+  }
+}
+
+/* ============================================================
+   LOG PEEK   (GET /api/orchestra/runlog/{being})
+   shape confirmed on integration; renderer is tolerant
+   ============================================================ */
+async function loadLog(slug){
+  const name = nameBySlug[slug];
+  const pre = document.getElementById('log-' + slug);
+  if(!pre) return;
+  // O7: a day logs under the date it BEGAN; after midnight "today's log" is that
+  // day's, not the new date's (empty). The Conductor publishes it as day_date.
+  const st = (lastState.beings || {})[name] || {};
+  const q = st.day_date ? ('?date=' + encodeURIComponent(st.day_date)) : '';
+  try {
+    const d = await api(API + '/runlog/' + encodeURIComponent(name) + q);
+    const txt = formatLog(d);
+    lastLogText[name] = txt;              // UI-05: cache for a flash-free re-render seed
+    pre.textContent = txt;
+  } catch (e) {
+    pre.textContent = 'Could not load the log (' + (e.message || 'error') + ').';
+  }
+}
+function formatLog(d){
+  if(d == null) return '(no log)';
+  if(typeof d === 'string') return d.trim() || '(empty)';
+  if(Array.isArray(d)) return d.map(lineify).join('\n') || '(empty)';
+  if(Array.isArray(d.lines))   return d.lines.map(lineify).join('\n') || '(empty)';
+  if(Array.isArray(d.entries)) return d.entries.map(lineify).join('\n') || '(empty)';
+  if(typeof d.text === 'string') return d.text.trim() || '(empty)';
+  return JSON.stringify(d, null, 2);
+}
+function lineify(x){
+  if(typeof x === 'string') return x;
+  if(x && typeof x === 'object'){
+    const t = x.time || x.ts || x.at || '';
+    const m = x.text || x.message || x.event || x.action || JSON.stringify(x);
+    return (t ? (t + '  ') : '') + m;
+  }
+  return String(x);
+}
+
+/* ============================================================
+   PER-BEING CONTROLS
+   ============================================================ */
+async function cmd(action, name){ return send(API + '/command', 'POST', { action: action, being: name }); }
+
+// UI-31: per-being commands are a 202-enqueue. Guard against double-enqueue
+// (disable the card's controls for the in-flight window), and when the Conductor
+// is stopped, say plainly the command is only queued — it won't be acted on
+// until the Conductor is restarted (the card reverting is not a "done" signal).
+const cmdInFlight = new Set();
+function setCardCmdDisabled(name, disabled){
+  const card = cardEls[name];
+  if(card) card.querySelectorAll('.head-controls button').forEach(function(b){ b.disabled = !!disabled; });
+}
+function cmdBegin(slug, name){
+  if(cmdInFlight.has(slug)) return false;   // already enqueuing — ignore the double-click
+  cmdInFlight.add(slug); setCardCmdDisabled(name, true);
+  return true;
+}
+function cmdEnd(slug, name){ cmdInFlight.delete(slug); setCardCmdDisabled(name, false); }
+function queuedNote(){
+  const c = (lastState && lastState.conductor) || {};
+  return (c.alive === false)
+    ? ' — queued; the Conductor is stopped and will act on this when it is restarted'
+    : '';
+}
+
+async function startBeing(slug){
+  const name = nameBySlug[slug];
+  const sel = document.getElementById('plan-model-' + slug);
+  if(sel && !sel.value){ toast('Pick a model first.'); return; }
+  if(!cmdBegin(slug, name)) return;
+  try { await cmd('start_now', name); toast('Starting ' + name + '\u2019s day…' + queuedNote()); }
+  catch (e) { toast('Could not start: ' + (e.message || 'error')); }
+  finally { cmdEnd(slug, name); }
+  setTimeout(tick, 800);
+}
+async function pauseBeing(slug){
+  const name = nameBySlug[slug];
+  if(!cmdBegin(slug, name)) return;
+  try { await cmd('pause', name); toast('Pausing ' + name + '…' + queuedNote()); }
+  catch (e) { toast('Could not pause: ' + (e.message || 'error')); }
+  finally { cmdEnd(slug, name); }
+  setTimeout(tick, 800);
+}
+async function resumeBeing(slug){
+  const name = nameBySlug[slug];
+  if(!cmdBegin(slug, name)) return;
+  try { await cmd('resume', name); toast('Resuming ' + name + '…' + queuedNote()); }
+  catch (e) { toast('Could not resume: ' + (e.message || 'error')); }
+  finally { cmdEnd(slug, name); }
+  setTimeout(tick, 800);
+}
+async function stopBeing(slug){
+  const name = nameBySlug[slug];
+  if(!confirm('Stop ' + name + '\u2019s day? Their day will end now.')) return;
+  if(!cmdBegin(slug, name)) return;
+  try { await cmd('stop', name); toast('Stopping ' + name + '\u2019s day…' + queuedNote()); }
+  catch (e) { toast('Could not stop: ' + (e.message || 'error')); }
+  finally { cmdEnd(slug, name); }
+  setTimeout(tick, 800);
+}
+
+/* ============================================================
+   SAVE DAY PLAN  (PUT /api/orchestra/program)
+   ============================================================ */
+function numOrNull(raw){
+  const s = String(raw == null ? '' : raw).replace(/[^0-9.]/g,'');
+  if(s === '') return null;
+  const v = parseFloat(s);
+  return isFinite(v) ? v : null;
+}
+function intOrNull(raw){
+  // R2-015 class: parse the raw string as ONE number. The old digit-strip
+  // turned a typed "1.5" into 15 (inflation — worse than truncation); a
+  // non-integer now reads as unset (null) instead of a wrong number.
+  const s = String(raw == null ? '' : raw).trim();
+  if(s === '') return null;
+  const v = Number(s);
+  return Number.isInteger(v) ? v : null;
+}
+function strOrNull(raw){
+  const s = String(raw == null ? '' : raw).trim();
+  return s === '' ? null : raw;
+}
+
+async function savePlan(slug){
+  const name = nameBySlug[slug];
+  const msg = document.getElementById('plan-msg-' + slug);
+  const get = function(k){ return document.getElementById('plan-' + k + '-' + slug); };
+
+  const model = get('model') ? get('model').value : '';
+  if(!model){ if(msg){ msg.style.color = 'var(--rust)'; msg.textContent = 'Pick a model first.'; } return; }
+
+  const wakeOn = get('wakeon') && get('wakeon').checked;
+  const turns = intOrNull(get('turns') ? get('turns').value : '');
+  const steps = intOrNull(get('steps') ? get('steps').value : '');
+
+  const day = {
+    enabled: true,
+    model: model,
+    daily_turn_cap: turns != null ? turns : 240,
+    inner_step_cap: steps != null ? steps : 6,
+    daily_cost_ceiling_usd: numOrNull(get('cost') ? get('cost').value : ''),
+    daily_token_budget: intOrNull(get('tokens') ? get('tokens').value : ''),
+    wake: (wakeOn && get('wake')) ? (get('wake').value || null) : null,
+    intention: strOrNull(get('intention') ? get('intention').value : ''),
+    intention_label: strOrNull(get('label') ? get('label').value : ''),
+    opening_message: strOrNull(get('opening') ? get('opening').value : ''),
+    pause_message: strOrNull(get('pause') ? get('pause').value : '')
+  };
+
+  // UI-27: don't PUT the whole locally-mutated doc — a half-added being (model:'')
+  // or a stale local edit would clobber every other card's save. Re-GET the fresh
+  // program, merge ONLY this being's day, and PUT that (cross-console clobber is
+  // narrowed to a single being). programData is not mutated before the PUT, so a
+  // failed save leaves no stale value to leak into another being's save.
+  let fresh;
+  try { fresh = await api(API + '/program'); }
+  catch (e) {
+    if(msg){ msg.style.color = 'var(--rust)'; msg.textContent = 'Could not save (program unreachable).'; }
+    return;
+  }
+  if(!fresh || typeof fresh !== 'object') fresh = {};
+  if(!fresh.days || typeof fresh.days !== 'object') fresh.days = {};
+  fresh.days[name] = day;
+
+  try {
+    const resp = await send(API + '/program', 'PUT', { program: fresh });
+    const warns = (resp && resp.warnings) || [];
+    // UI-28: surface the arm-blockers the router computes for THIS being — a
+    // "Saved." for a day that can never arm (archived / no autonomy / bad model)
+    // is a lie. blockers are "<being>: reason" across the whole program.
+    const blockers = ((resp && resp.blockers) || []).filter(function(b){ return String(b).indexOf(name + ':') === 0; });
+    if(msg){
+      msg.style.color = blockers.length ? 'var(--rust)' : 'var(--teal)';
+      msg.textContent = blockers.length ? 'Saved, but this day cannot arm.'
+                        : (warns.length ? ('Saved · ' + warns.length + ' note(s)') : 'Saved.');
+      setTimeout(function(){ if(msg) msg.textContent = ''; }, blockers.length ? 6000 : 2400);
+    }
+    // O3-02: with the Orchestra open, a wake time that has already passed
+    // today is not started by saving it — say so, and how to start it today.
+    const late = lateNotice(name, day.wake);
+    if(blockers.length) notice('<b>Saved ' + esc(name) + '\u2019s day, but it cannot arm:</b> ' + blockers.map(esc).join(' · '));
+    else if(warns.length || late) notice('<b>Saved ' + esc(name) + '\u2019s day.</b>' + (warns.length ? ' Notes: ' + warns.map(esc).join(' · ') : '') + late);
+    await refreshProgram();
+    pendingAdds.delete(name);   // UI-27: now a real saved day
+    openPlan.delete(name);
+    rerenderCard(name);
+    populateAddSelect();
+  } catch (e) {
+    const errs = (e.body && e.body.errors) || [e.message || 'error'];
+    if(msg){ msg.style.color = 'var(--rust)'; msg.textContent = 'Could not save.'; }
+    notice('<b>Could not save ' + esc(name) + '\u2019s day.</b> ' + errs.map(esc).join(' · '));
+  }
+}
+
+/* ============================================================
+   GLOBAL ACTIONS
+   ============================================================ */
+async function onOpenClose(){
+  const c = lastState.conductor || {};
+  if(c.armed){
+    if(!confirm('Close the Orchestra?\n\nNo new day will start on its own. Days already running carry on to their handoff. Opening it again later does not start a wake time that has already passed today.')) return;
+    try { await send(API + '/disarm', 'POST'); toast('Orchestra closed.'); }
+    catch (e) { toast('Could not close: ' + (e.message || 'error')); }
+    tick(); return;
+  }
+  // O3-02: say what opening does and does not start. A wake time that has
+  // already passed today is NOT started by opening (the Conductor's rule).
+  if(!confirm('Open the Orchestra?\n\nFrom now on, each being you have scheduled begins their day on their own at their wake time.\n\nA wake time that has already passed today is not started now. That day begins tomorrow at its wake time, or when you press "Start their day" on its card.')) return;
+  try {
+    const resp = await send(API + '/arm', 'POST', { confirm: 'ARM ORCHESTRA' });
+    const warns = (resp && resp.warnings) || [];
+    // UI-29: the router returns armed:false, pending:true until the Conductor
+    // flips program.armed ("so a dead Conductor can never look armed"). Only
+    // claim "open" on armed===true; otherwise say we're awaiting confirmation.
+    if(resp && resp.armed === true){
+      if(warns.length) notice('<b>Orchestra open</b>, with notes: ' + warns.map(esc).join(' · '));
+      else toast('Orchestra open.');
+    } else {
+      notice('<b>Opening — waiting for the Conductor to confirm…</b>'
+             + (warns.length ? ' Notes: ' + warns.map(esc).join(' · ') : ''));
+    }
+  } catch (e) {
+    const b = e.body || {};
+    const items = (b.blockers && b.blockers.length) ? b.blockers : (b.detail ? [b.detail] : [e.message || 'blocked']);
+    notice('<b>Could not open the Orchestra.</b> ' + items.map(esc).join(' · '));
+  }
+  tick();
+}
+async function onStopAll(){
+  if(!confirm('Stop all beings now? This immediately ends every running day and engages the emergency stop.')) return;
+  try {
+    const r = await send(API + '/stop-all', 'POST');
+    const n = (r && r.signalled && r.signalled.length) || 0;
+    const refused = (r && r.refused) || [];
+    // O4 (review): the refused list was silently dropped — a being whose
+    // graceful-stop write was refused deserves the Steward's eyes (HALT
+    // still stops it on its next poll).
+    if (refused.length) {
+      toast('Emergency stop engaged; graceful stop REFUSED for: '
+            + refused.join(', ') + ' (HALT still stops them — re-issue Stop '
+            + 'if they keep running)');
+    } else {
+      toast(n ? ('Stopping ' + n + ' day(s)…') : 'Emergency stop engaged.');
+    }
+  }
+  catch (e) { toast('Could not stop all: ' + (e.message || 'error')); }
+  tick();
+}
+async function onClearHalt(){
+  if(!confirm('Clear the emergency stop? Beings can run again. (This does not re-open the Orchestra.)')) return;
+  try { await send(API + '/clear-halt', 'POST'); toast('All clear.'); }
+  catch (e) { toast('Could not clear: ' + (e.message || 'error')); }
+  tick();
+}
+
+/* ============================================================
+   ADD A BEING TO THE LIVING DAY
+   ============================================================ */
+let knownBeingNames = [];
+async function populateAddSelect(){
+  const sel = document.getElementById('add-select');
+  const area = document.getElementById('add-area');
+  if(!sel) return;
+  try {
+    const list = await api(MANAGE + '/beings');
+    knownBeingNames = (Array.isArray(list) ? list : [])
+      // GPT-NEW-022: filter on lifecycle_state — the canonical governance field
+      // /api/manage/beings actually returns (via _derive_governance). The old
+      // `x.archived` field is NEVER emitted by that route, so the UI-28 filter
+      // was a silent no-op (archived beings still appeared); `status` is the
+      // overloaded raw manifest value, so the normalized lifecycle_state is the
+      // correct contract.
+      .filter(function(x){ return !(x && x.lifecycle_state === 'archived'); })   // UI-28 / GPT-NEW-022
+      .map(function(x){ return (x && x.name) || x; }).filter(Boolean);
+  } catch (e) { knownBeingNames = []; }
+  const have = new Set(Object.keys(programData.days || {}).concat(Object.keys(lastState.beings || {})).concat(Array.from(pendingAdds)));
+  const avail = knownBeingNames.filter(function(n){ return !have.has(n); });
+  area.style.display = 'flex';
+  if(!avail.length){
+    sel.innerHTML = '<option value="">No other beings to add</option>';
+    sel.disabled = true; document.getElementById('add-btn').disabled = true;
+  } else {
+    sel.disabled = false; document.getElementById('add-btn').disabled = false;
+    sel.innerHTML = avail.map(function(n){ return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+  }
+}
+function onAddBeing(){
+  const sel = document.getElementById('add-select');
+  const name = sel ? sel.value : '';
+  if(!name) return;
+  pendingAdds.add(name);   // UI-27: UI-only until its own Save — never in the PUT'd doc
+  openPlan.add(name);
+  renderCards(lastState);   // creates the card element (renderCards skips open editors)
+  rerenderCard(name);       // draw this card WITH its open editor
+  populateAddSelect();
+  toast('Added ' + name + ' — pick a model and save.');
+  if(cardEls[name]) cardEls[name].scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+/* ============================================================
+   PROGRAM + POLL LOOP
+   ============================================================ */
+async function refreshProgram(){
+  try {
+    const p = await api(API + '/program');
+    if(p && typeof p === 'object'){ if(!p.days || typeof p.days !== 'object') p.days = {}; programData = p; }
+  } catch (e) { if(!programData.days) programData.days = {}; }
+}
+
+// UI-30: real per-being unread-letter counts from the Mailbox, for the notes
+// chip. Fail-open: on error keep the last known map (never throws).
+let mailboxUnread = {};
+async function refreshMailboxUnread(){
+  try {
+    const sum = await api('/api/mailbox/summary');
+    const map = {};
+    ((sum && sum.beings) || []).forEach(function(b){ if(b && b.name) map[b.name] = b.unread || 0; });
+    mailboxUnread = map;
+  } catch (e) { /* keep the last known map */ }
+}
+
+async function tick(){
+  let state;
+  const mailboxP = refreshMailboxUnread();   // UI-30: in parallel — never throws
+  try { state = await api(API + '/state'); }
+  catch (e) {
+    offline = true;
+    const b = document.getElementById('error-banner');
+    b.textContent = 'Can\u2019t reach the Orchestra service — retrying…';
+    b.style.display = 'block';
+    return;
+  }
+  if(offline){ offline = false; document.getElementById('error-banner').style.display = 'none'; }
+  lastState = state || { conductor:{}, beings:{} };
+  if(!lastState.beings) lastState.beings = {};
+  await mailboxP;                 // UI-30: ensure the unread map is fresh before render
+  renderTop(lastState.conductor);
+  renderCards(lastState);
+}
+
+let offline = false;
+
+async function init(){
+  await loadModels();
+  await refreshProgram();
+  await tick();
+  await populateAddSelect();
+  firstLoadDone = true;
+  tickClock();
+  setInterval(tick, POLL_MS);
+  setInterval(tickClock, 10000);
+}
+init();
+</script>
+</body>
+</html>

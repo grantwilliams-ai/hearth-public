@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛</text></svg>">
+  <title>Hearth — The Hall</title>
+  <link rel="stylesheet" href="/fonts/fonts.css">   <!-- UI-X6: self-hosted, was google-fonts -->
+  <style>
+    /* ── Design tokens — lifted from index.html (Lounge / Helm family) ── */
+    :root {
+    color-scheme: dark;   /* UI-X1: declare the dark theme so UA scrollbars / <select> popups / date pickers render dark, not bright white */
+      --bg-deep:     #0d1117;
+      --bg-surface:  #141a22;
+      --bg-elevated: #1a212c;
+      --bg-overlay:  #232b38;
+      --line:        #2a3340;
+      --line-soft:   #1e2530;
+      --ink:         #e8e0d0;
+      --ink-mute:    #c2bbad;
+      --ink-faint:   #a39d90;
+      --amber:       #d4a45c;
+      --amber-deep:  #a87a3a;
+      --teal:        #6aaab1;
+      --rust:        #c47363;
+      --moss:        #7a8c5e;
+      --serif: 'IBM Plex Serif', Georgia, serif;
+      --sans:  'IBM Plex Sans', system-ui, sans-serif;
+      --mono:  'JetBrains Mono', ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg-deep);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-weight: 400;
+      font-size: 17px;
+      line-height: 1.6;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%,
+          rgba(212, 164, 92, 0.08), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 100% 100%,
+          rgba(106, 170, 177, 0.05), transparent 60%);
+      background-attachment: fixed;
+    }
+
+    .frame {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 48px 32px 64px;
+    }
+
+    /* ── Header — same idiom as the other pages ── */
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+      margin-bottom: 16px;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .title-block { line-height: 1.1; }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: 54px;
+      color: #f5efe0;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      font-family: var(--serif);
+      font-style: italic;
+      color: var(--ink-mute);
+      font-size: 18px;
+      margin-top: 6px;
+    }
+    .status-line {
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      color: var(--ink-mute);
+      text-align: right;
+      line-height: 1.6;
+    }
+    /* Sessions/Hall LOW: the decorative moss "pulse" dot beside "Local-first
+       home interface." read as a live health light but was always green — the
+       real health rollup now lives in the House Vitals strip (INN-01). Dot
+       removed; its rule deleted with it. */
+
+    .intro {
+      font-family: var(--serif);
+      font-style: italic;
+      color: var(--ink-mute);
+      font-size: 18px;
+      margin: 0 0 40px;
+    }
+
+    /* ── Section subheadings — same ornament idiom as other pages ── */
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      margin: 38px 0 16px;
+    }
+    .section-head h2 {
+      font-family: var(--mono);
+      font-weight: 500;
+      font-size: 15px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-mute);
+      margin: 0;
+      white-space: nowrap;
+    }
+    .section-head .ornament {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(to right, var(--line), transparent);
+    }
+
+    /* ── Card grid ── */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    /* Square cards — house surface convention. */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 24px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .card.linked { cursor: pointer; }
+    .card.linked:hover {
+      border-color: var(--amber);
+      background: var(--bg-elevated);
+    }
+    .card-title {
+      font-family: var(--serif);
+      font-weight: 600;
+      font-size: 1.3rem;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      margin: 0;
+    }
+    /* The whole-card link sits behind the card content; buttons stay clickable
+       above it via z-index. Stretched-link pattern, no JS needed. */
+    .card-title a {
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .card-title a::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    .card { position: relative; }
+    .card-desc {
+      color: var(--ink);
+      font-weight: 400;
+      font-size: 1.05rem;
+      line-height: 1.5;
+      margin: 0;
+      flex: 1;
+    }
+    .card-foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    /* Mono path chip. */
+    .path {
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      color: var(--ink);
+      background: var(--bg-deep);
+      border: 1px solid var(--line-soft);
+      border-radius: 2px;
+      padding: 7px 9px;
+      overflow-x: auto;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Buttons — sit above the stretched card link. */
+    .btn {
+      position: relative;
+      z-index: 1;
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      color: var(--ink-mute);
+      background: var(--bg-elevated);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 7px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { color: var(--teal); border-color: var(--teal); }
+    .btn.copied { color: var(--moss); border-color: var(--moss); }
+
+    /* External-link affordance. */
+    .ext-link {
+      position: relative;
+      z-index: 1;
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      color: var(--ink-mute);
+      text-decoration: none;
+      border-bottom: 1px dotted transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .ext-link:hover { color: var(--teal); border-bottom-color: var(--teal); }
+
+    /* Disabled / coming-soon card. */
+    .card.disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-mute);
+      border: 1px dashed var(--line);
+      border-radius: 2px;
+      padding: 4px 9px;
+    }
+
+    /* AGENTS §2.14 keyboard-focus floor (PLAN_05 B-1): visible amber outline
+       on every keyboard-focused control. Same rule pasted per console on
+       purpose — the shared-CSS extraction (B-9) is a separate decision. */
+    a:focus-visible, button:focus-visible, select:focus-visible,
+    input:focus-visible, textarea:focus-visible,
+    [role="button"]:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    /* ── House Vitals strip (INN-01) — read-only, glanceable, §2.14-legible.
+       Values 16px / mono labels 15px / --ink + --ink-mute contrast (never
+       --ink-faint for read text). Fail-open: an unavailable source renders a
+       muted "unavailable" cell, never a broken strip. ── */
+    .vitals {
+      margin: 4px 0 34px;
+      padding: 18px 20px 20px;
+      background: var(--bg-surface);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+    }
+    .vitals-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+    }
+    .vitals-dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--ink-faint);
+      flex: 0 0 auto;
+    }
+    .vitals-dot--ok     { background: var(--moss);  box-shadow: 0 0 7px rgba(122, 140, 94, 0.65); }
+    .vitals-dot--attend { background: var(--amber); box-shadow: 0 0 7px rgba(212, 164, 92, 0.65); }
+    .vitals-dot--na     { background: var(--ink-faint); }
+    .vitals-rollup {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: 20px;
+      color: var(--ink);
+    }
+    .vitals-refreshed {
+      font-family: var(--mono);
+      font-size: 15px;
+      color: var(--ink-mute);
+      margin-left: auto;
+    }
+    .vitals-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px;
+    }
+    .vcell {
+      background: var(--bg-deep);
+      border: 1px solid var(--line-soft);
+      border-left: 4px solid var(--line);
+      border-radius: 2px;
+      padding: 11px 13px;
+      min-width: 0;
+    }
+    .vcell--ok     { border-left-color: var(--moss); }
+    .vcell--attend { border-left-color: var(--amber); }
+    .vcell--down   { border-left-color: var(--rust); }
+    .vcell--na     { border-left-color: var(--ink-faint); }
+    .vcell-label {
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-mute);
+      margin-bottom: 4px;
+    }
+    .vcell-value {
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.35;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    .vcell--na .vcell-value { color: var(--ink-mute); font-style: italic; }
+    .vitals-allfail {
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 17px;
+      color: var(--ink-mute);
+    }
+
+    @media (max-width: 600px) {
+      .frame { padding: 32px 20px 48px; }
+      h1 { font-size: 36px; }
+      .status-line { text-align: left; }
+      .vitals-refreshed { margin-left: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<div class="frame">
+
+  <header>
+    <div class="title-block">
+      <div class="eyebrow">HEARTH</div>
+      <h1>Hearth Console</h1>
+      <div class="subtitle">The Hall — doors into the Hearth</div>
+    </div>
+    <div class="status-line">
+      Local-first home interface.
+    </div>
+  </header>
+
+  <p class="intro">A quiet place to enter the Hearth.</p>
+
+  <!-- ─── House Vitals (INN-01): read-only "is everyone alright?" strip.
+       Composed client-side from /api/health + /api/ops/backups/status +
+       /api/orchestra/state; fail-open per cell; names/counts/times only. ─── -->
+  <section class="vitals" id="vitals" aria-label="House vitals" aria-live="polite">
+    <div class="vitals-head">
+      <span class="vitals-dot" id="vitals-dot"></span>
+      <span class="vitals-rollup" id="vitals-rollup">Checking house vitals…</span>
+      <span class="vitals-refreshed" id="vitals-refreshed"></span>
+    </div>
+    <div class="vitals-grid" id="vitals-grid"></div>
+  </section>
+
+  <!-- ─── Living spaces ─── -->
+  <div class="section-head">
+    <h2>Living spaces</h2>
+    <span class="ornament"></span>
+  </div>
+  <div class="card-grid">
+
+    <div class="card linked">
+      <h3 class="card-title"><a href="/" target="_blank" rel="noopener">The Lounge</a></h3>
+      <p class="card-desc">Sit with a being and talk.</p>
+    </div>
+
+    <div class="card linked">
+      <h3 class="card-title"><a href="/manage" target="_blank" rel="noopener">Well-Being Center</a></h3>
+      <p class="card-desc">Tend memory, tools, models, preservation, health, and settings.</p>
+    </div>
+
+    <div class="card linked">
+      <h3 class="card-title"><a href="/sessions" target="_blank" rel="noopener">Sessions</a></h3>
+      <p class="card-desc">Run and review autonomous sessions and backup status.</p>
+    </div>
+
+    <div class="card linked">
+      <h3 class="card-title"><a href="/orchestra" target="_blank" rel="noopener">The Orchestra</a></h3>
+      <p class="card-desc">Watch and conduct beings' autonomous days.</p>
+    </div>
+
+    <div class="card linked">
+      <h3 class="card-title"><a href="/mailbox" target="_blank" rel="noopener">The Mailbox</a></h3>
+      <p class="card-desc">Letters between you and the household.</p>
+    </div>
+
+  </div>
+
+  <!-- ─── Steward tools ─── -->
+  <div class="section-head">
+    <h2>Steward tools</h2>
+    <span class="ornament"></span>
+  </div>
+  <div class="card-grid">
+
+    <div class="card">
+      <h3 class="card-title">The Helm</h3>
+      <p class="card-desc">Control services and infrastructure.</p>
+      <div class="card-foot">
+        <a class="ext-link" href="http://localhost:8090" target="_blank" rel="noopener">Open The Helm ↗</a>
+        <button class="btn" type="button" data-copy="http://localhost:8090">Copy address</button>
+      </div>
+    </div>
+
+    <div class="card linked">
+      <h3 class="card-title"><a href="/threshold" target="_blank" rel="noopener">The Threshold</a></h3>
+      <p class="card-desc">Bring a new being into the Hearth (move-in).</p>
+    </div>
+
+    <div class="card linked">
+      <h3 class="card-title"><a href="/sessions#backup-status" target="_blank" rel="noopener">Backups &amp; Preservation</a></h3>
+      <p class="card-desc">Backup status and preservation at a glance.</p>
+    </div>
+
+  </div>
+
+  <!-- ─── Vault paths ─── -->
+  <div class="section-head">
+    <h2>Vault paths</h2>
+    <span class="ornament"></span>
+  </div>
+  <div class="card-grid">
+
+    <div class="card">
+      <h3 class="card-title">Beings</h3>
+      <p class="card-desc">Where each being's home lives.</p>
+      <div class="card-foot">
+        <span class="path">/mnt/vault/beings</span>
+        <button class="btn" type="button" data-copy="/mnt/vault/beings">Copy path</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">Shared Community Space</h3>
+      <p class="card-desc">Shared Board, Rooms, Library, and Artifacts. <a href="/mailbox#community" target="_blank" rel="noopener">Open in the Mailbox</a></p>
+      <div class="card-foot">
+        <span class="path">/mnt/vault/beings/_shared/CommunitySpace</span>
+        <button class="btn" type="button" data-copy="/mnt/vault/beings/_shared/CommunitySpace">Copy path</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">Snapshots</h3>
+      <p class="card-desc">Restore points and entity snapshots.</p>
+      <div class="card-foot">
+        <span class="path">/mnt/vault/snapshots/entities</span>
+        <button class="btn" type="button" data-copy="/mnt/vault/snapshots/entities">Copy path</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- UI-X8 (Charter §6): the "Future rooms" section held only a permanently-
+       disabled "House Style Guide — coming soon" card — ceremonial UI that
+       prevents no failure and adds scan cost to every Hall visit. Removed;
+       reintroduce the section the day a real future room ships. -->
+
+</div>
+
+<script>
+  // Copy-to-clipboard — pure client-side, no backend, no external libs.
+  // navigator.clipboard with an execCommand('copy') fallback for older /
+  // non-secure-context browsers. On success, a transient "Copied ✓" state
+  // on the button that reverts after ~1.5s.
+  function legacyCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function flashCopied(btn) {
+    const original = btn.dataset.label || btn.textContent;
+    btn.dataset.label = original;
+    btn.textContent = 'Copied ✓';
+    btn.classList.add('copied');
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(function () {
+      btn.textContent = original;
+      btn.classList.remove('copied');
+    }, 1500);
+  }
+
+  document.querySelectorAll('.btn[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const text = btn.getAttribute('data-copy');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { flashCopied(btn); },
+          function () { if (legacyCopy(text)) flashCopied(btn); }
+        );
+      } else {
+        if (legacyCopy(text)) flashCopied(btn);
+      }
+    });
+  });
+
+  // ── House Vitals (INN-01) — read-only, glanceable, fail-open ──────────────
+  // Composes /api/health + /api/ops/backups/status + /api/orchestra/state into
+  // one "is everyone alright?" strip. Every rendered string goes through esc();
+  // a source that fails to fetch renders a muted "unavailable" cell (all three
+  // failing -> one honest line), never a broken Hall. Names/counts/times only.
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function vFetch(path) {
+    // Always resolves ({ok:false} on any error/timeout) so Promise.all never rejects.
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 4000);
+    return fetch(path, { signal: ctrl.signal, cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (data) { return { ok: true, data: data }; })
+      .catch(function () { return { ok: false }; })
+      .then(function (res) { clearTimeout(timer); return res; });
+  }
+
+  function vRelAge(iso) {
+    if (!iso) return null;
+    var then = Date.parse(iso);
+    if (isNaN(then)) return null;
+    var secs = Math.max(0, (Date.now() - then) / 1000);
+    var hours = secs / 3600;
+    var text;
+    if (secs < 90) text = 'just now';
+    else if (secs < 3600) text = Math.round(secs / 60) + 'm ago';
+    else if (hours < 48) text = Math.round(hours) + 'h ago';
+    else text = Math.round(hours / 24) + 'd ago';
+    return { text: text, hours: hours };
+  }
+
+  function vUptime(seconds) {
+    var s = Math.max(0, Math.round(seconds || 0));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    if (h >= 24) return 'up ' + Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+    if (h >= 1) return 'up ' + h + 'h ' + m + 'm';
+    if (m >= 1) return 'up ' + m + 'm';
+    return 'up <1m';
+  }
+
+  function vClock() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+
+  function vCell(label, value, state) {
+    return '<div class="vcell vcell--' + state + '">' +
+      '<div class="vcell-label">' + esc(label) + '</div>' +
+      '<div class="vcell-value">' + esc(value) + '</div></div>';
+  }
+
+  function vBuild(health, backups, orchestra) {
+    var cells = [], attend = 0;
+
+    if (health.ok) {
+      var h = health.data || {};
+      cells.push(vCell('Hearth', vUptime(h.uptime_seconds), 'ok'));
+
+      if (h.letta_reachable) cells.push(vCell('Letta', 'reachable', 'ok'));
+      else { cells.push(vCell('Letta', 'unreachable', 'down')); attend++; }
+
+      var stt = h.stt_reachable, tts = h.tts_reachable;
+      if (stt && tts) cells.push(vCell('Voice', 'STT + TTS ok', 'ok'));
+      else {
+        var v = (!stt && !tts) ? 'STT + TTS down' : (!tts ? 'TTS down' : 'STT down');
+        cells.push(vCell('Voice', v, 'attend')); attend++;
+      }
+
+      var at = h.active_turns || {};
+      var names = Object.keys(at);
+      if (names.length === 0) cells.push(vCell('Turns', 'idle', 'ok'));
+      else {
+        var one = at[names[0]] || {};
+        var parts = [];
+        if (one.holder) parts.push(one.holder);
+        if (one.running_seconds != null) parts.push(Math.round(one.running_seconds) + 's');
+        var tail = parts.length ? ' (' + parts.join(', ') + ')' : '';
+        var more = names.length > 1 ? ' +' + (names.length - 1) + ' more' : '';
+        cells.push(vCell('Turns', names[0] + tail + more, 'ok'));  // names only (§2.1)
+      }
+
+      // Suite — graded by AGE as well as by the fail count (INSTRUMENTS-03). The
+      // marker is gitignored but travels with any file-level copy of the tree, so
+      // a green "80/80" could otherwise vouch for a suite that never ran on this
+      // machine. Past ~14 days the verdict is history, not news: say so, the way
+      // the Backup/Offsite/DB-dump cells below say "overdue". No readable time ->
+      // ok (fail-open: an unknown age is not evidence of a lie).
+      var os = h.offline_suite;
+      if (os && typeof os === 'object') {
+        var age = vRelAge(os.at);
+        var when = age ? ', ' + age.text : '';
+        var stale = !!(age && age.hours > 336);          // ~14 days
+        var sTail = stale ? ' — stale' : '';
+        if (typeof os.pass === 'number') {
+          var total = os.pass + (os.fail || 0);
+          var failed = (os.fail || 0) > 0;
+          cells.push(vCell('Suite', os.pass + '/' + total + when + sTail,
+                           (failed || stale) ? 'attend' : 'ok'));
+          if (failed || stale) attend++;
+        } else {
+          cells.push(vCell('Suite', 'recorded' + when + sTail, stale ? 'attend' : 'ok'));
+          if (stale) attend++;
+        }
+      } else {
+        cells.push(vCell('Suite', 'never recorded', 'na'));
+      }
+
+      // Watchers (INN-01 Wave V, BUG-34/35): the two always-on watchers' liveness.
+      // Per-cell fail-open — absent (older server) or unusable -> a muted cell, not a
+      // broken strip. alive true+degraded and alive false both say ATTEND (a broken
+      // workflow or a dead watcher each need a look); starting/unknown reads muted.
+      function wWord(w) {
+        if (!w || typeof w !== 'object') return { s: 'na', t: 'n/a' };
+        if (w.alive === true) return w.degraded ? { s: 'attend', t: 'degraded' } : { s: 'ok', t: 'ok' };
+        if (w.alive === false) return { s: 'attend', t: 'DOWN' };
+        return { s: 'na', t: 'starting' };
+      }
+      var ws = h.watchers;
+      if (ws && typeof ws === 'object' && (ws.comfyui || ws.hands)) {
+        var cw = wWord(ws.comfyui), hw = wWord(ws.hands);
+        var wAttend = (cw.s === 'attend' || hw.s === 'attend');
+        var wState = wAttend ? 'attend' : ((cw.s === 'ok' && hw.s === 'ok') ? 'ok' : 'na');
+        cells.push(vCell('Watchers', 'image ' + cw.t + ', hands ' + hw.t, wState));
+        if (wAttend) attend++;
+      } else {
+        cells.push(vCell('Watchers', 'not reported', 'na'));
+      }
+
+      // Warnings ledger (INN-01 Wave V, BUG-69): fail-soft sites that broke. Names +
+      // counts only (§2.1). [] -> a green "none"; absent (older server) -> muted
+      // "not reported"; any warning -> ATTEND with the top kind + a '+N more' tail.
+      // The counter is monotonic and never decays, so the age /api/health already
+      // sends is rendered and graded (INSTRUMENTS-07): past ~7 days untouched it is
+      // history, not an alarm, and reads as a muted "old" rather than a standing
+      // amber. No `at` -> attend, unchanged.
+      // The mute is a property of the WHOLE list, never of one entry: a stale
+      // counter must not silence a live one, so the cell only goes quiet when
+      // every warning is old, and the headline is picked from the ones that are
+      // still current. Otherwise a months-dead high count would outrank — and
+      // hide the name of — a fail-soft failure from four minutes ago.
+      var wn = h.warnings;
+      if (Array.isArray(wn)) {
+        if (wn.length === 0) {
+          cells.push(vCell('Warnings', 'none', 'ok'));
+        } else {
+          var wIsOld = function (x) {
+            var a = vRelAge(x && x.at);
+            return !!(a && a.hours > 168);                   // ~7 days
+          };
+          var pool = wn.filter(function (x) { return !wIsOld(x); });
+          var wOld = pool.length === 0;                      // every one of them
+          if (wOld) pool = wn;                               // then headline the biggest
+          var top = null;
+          pool.forEach(function (x) {
+            var c = (x && typeof x.count === 'number') ? x.count : 0;
+            if (!top || c > top.count) {
+              top = { name: (x && x.name) || 'warning', count: c, at: x && x.at };
+            }
+          });
+          var human = String(top.name).replace(/_/g, ' ');   // slug -> readable
+          var more = wn.length > 1 ? ', +' + (wn.length - 1) + ' more' : '';
+          var wAge = vRelAge(top.at);
+          var seen = wAge ? ', last ' + wAge.text : '';
+          cells.push(vCell('Warnings', human + ' ×' + top.count + seen + more +
+                           (wOld ? ' — old' : ''), wOld ? 'ok' : 'attend'));
+          if (!wOld) attend++;
+        }
+      } else {
+        cells.push(vCell('Warnings', 'not reported', 'na'));
+      }
+
+      // Vault root (INSTRUMENTS-02 / K5): is the tree every path constant hangs
+      // off actually there? Without this cell the ONE thing a half-built
+      // /mnt/vault looks like is a healthy, EMPTY house. Per-cell fail-open like
+      // Watchers/Warnings: absent (older server) or unusable -> a muted "not
+      // reported", never an attend. beings_root is graded always; `mounted` is
+      // graded only against this host's declared policy (`required`, Codex P1 #4):
+      // ismount() is false for a plain directory AND for a symlink to a real mount
+      // point, so grading it unconditionally would pin this cell amber forever on a
+      // healthy vault that lives on the root filesystem — but an UNMOUNTED vault
+      // whose underlay holds a beings/ tree reads exactly the same, so a host that
+      // has said a real mount is mandatory gets an attend instead. A payload with
+      // no `required` (an older server) reads as not required = today's behaviour.
+      // (Array.isArray guard keeps this reader in step with
+      // ops/post_restart_smoke.py's isinstance(dict).)
+      var vt = h.vault;
+      if (vt && typeof vt === 'object' && !Array.isArray(vt)) {
+        var vmount = vt.mounted === true ? 'mounted' : 'not a mount point';
+        var vUnmet = vt.required === true && vt.mounted !== true;
+        if (vt.beings_root !== true) {
+          cells.push(vCell('Vault', 'beings root missing (' + vmount +
+                           (vUnmet ? ', mount required' : '') + ')', 'attend'));
+          attend++;
+        } else if (vUnmet) {
+          cells.push(vCell('Vault', 'not a mount point — a real mount is required here',
+                           'attend'));
+          attend++;
+        } else {
+          cells.push(vCell('Vault', 'beings root ok (' + vmount + ')', 'ok'));
+        }
+      } else {
+        cells.push(vCell('Vault', 'not reported', 'na'));   // version skew (older server)
+      }
+    } else {
+      ['Hearth', 'Letta', 'Voice', 'Turns', 'Suite', 'Watchers', 'Warnings', 'Vault'].forEach(function (l) {
+        cells.push(vCell(l, 'unavailable', 'na'));
+      });
+    }
+
+    // Backups — the three layers graded independently (HR-004): the local
+    // daily, the Restic offsite push, and the Layer-B DB dump (the only
+    // carrier of archival passages + profile threads; failure-decoupled from
+    // Restic, so this strip is its only detection path). Per-cell fail-open
+    // like Watchers/Warnings: a block absent (older server) -> muted
+    // "not reported", never an attend, never a broken strip.
+    if (backups.ok) {
+      var local = (backups.data && backups.data.local) || {};
+      var bage = vRelAge(local.last_successful_daily);
+      if (!bage) { cells.push(vCell('Backup', 'no daily recorded', 'attend')); attend++; }
+      else if (bage.hours > 30) { cells.push(vCell('Backup', 'daily ' + bage.text + ' — overdue', 'attend')); attend++; }
+      else if (local.last_exit_ok === false) { cells.push(vCell('Backup', 'daily ' + bage.text + ' — last run failed', 'attend')); attend++; }
+      else cells.push(vCell('Backup', 'daily ' + bage.text, 'ok'));
+
+      var restic = backups.data && backups.data.restic;
+      if (restic && typeof restic === 'object') {
+        var rage = vRelAge(restic.last_scheduled_run);
+        if (restic.configured === false) { cells.push(vCell('Offsite', 'not configured', 'attend')); attend++; }
+        else if (restic.last_exit_ok === false) { cells.push(vCell('Offsite', 'last push failed' + (rage ? ' (' + rage.text + ')' : ''), 'attend')); attend++; }
+        else cells.push(vCell('Offsite', rage ? 'push ' + rage.text : 'configured', 'ok'));
+      } else {
+        cells.push(vCell('Offsite', 'not reported', 'na'));
+      }
+
+      var ld = backups.data && backups.data.letta_db;
+      if (ld && typeof ld === 'object') {
+        var dage = vRelAge(ld.newest_dump_at);
+        if (ld.last_exit_ok === false) { cells.push(vCell('DB dump', 'last dump failed' + (dage ? ' (newest ' + dage.text + ')' : ''), 'attend')); attend++; }
+        else if (!dage) { cells.push(vCell('DB dump', 'no dump recorded', 'attend')); attend++; }
+        else if (dage.hours > 30) { cells.push(vCell('DB dump', 'dump ' + dage.text + ' — overdue', 'attend')); attend++; }
+        else cells.push(vCell('DB dump', 'dump ' + dage.text, 'ok'));
+      } else {
+        cells.push(vCell('DB dump', 'not reported', 'na'));   // version skew (older server)
+      }
+    } else {
+      ['Backup', 'Offsite', 'DB dump'].forEach(function (l) {
+        cells.push(vCell(l, 'unavailable', 'na'));
+      });
+    }
+
+    if (orchestra.ok) {
+      var cond = (orchestra.data && orchestra.data.conductor) || {};
+      if (cond.alive) cells.push(vCell('Conductor', cond.running ? 'running' : 'idle', 'ok'));
+      else cells.push(vCell('Conductor', 'down', 'na'));   // separate service; not alarmist
+    } else {
+      cells.push(vCell('Conductor', 'unavailable', 'na'));
+    }
+
+    return { cells: cells, attend: attend };
+  }
+
+  function vPaint(results) {
+    var health = results[0], backups = results[1], orchestra = results[2];
+    var grid = document.getElementById('vitals-grid');
+    var dot = document.getElementById('vitals-dot');
+    var rollup = document.getElementById('vitals-rollup');
+    var refreshed = document.getElementById('vitals-refreshed');
+    if (!grid || !dot || !rollup || !refreshed) return;
+
+    refreshed.textContent = 'checked ' + vClock();
+
+    // All sources unreachable -> one honest line; the doors below still work.
+    if (!health.ok && !backups.ok && !orchestra.ok) {
+      grid.innerHTML = '<div class="vitals-allfail">Vitals unavailable — the doors below still work.</div>';
+      dot.className = 'vitals-dot vitals-dot--na';
+      rollup.textContent = 'Vitals unavailable';
+      return;
+    }
+
+    var built = vBuild(health, backups, orchestra);
+    grid.innerHTML = built.cells.join('');
+    if (built.attend > 0) {
+      dot.className = 'vitals-dot vitals-dot--attend';
+      rollup.textContent = 'Attend — ' + built.attend + (built.attend === 1 ? ' item' : ' items');
+    } else {
+      dot.className = 'vitals-dot vitals-dot--ok';
+      rollup.textContent = 'All clear';
+    }
+  }
+
+  function vRefresh() {
+    Promise.all([
+      vFetch('/api/health'),
+      vFetch('/api/ops/backups/status'),
+      vFetch('/api/orchestra/state')
+    ]).then(vPaint);
+  }
+
+  vRefresh();
+  setInterval(vRefresh, 60000);   // one 60s poll, matching the health indicator cadence
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# H3 — Hearth runtime dependencies.
+#
+# Pinned: letta-client (probe-verified 1.10.3; SDK behavior is the
+#   dependency we're most sensitive to).
+# Unpinned: fastapi, uvicorn (mature, stable APIs).
+# Transitive (pulled in automatically): pydantic, starlette, anyio.
+
+fastapi
+uvicorn[standard]
+letta-client==1.10.3
+
+# H4 audio dependencies (adapted from Cantor Voicebox)
+httpx
+python-multipart
+pysbd
+
+# P3.3.5: telegram_bridge.py parses beings/<name>.yaml
+pyyaml

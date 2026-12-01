@@ -1,0 +1,118 @@
+# Hearth — Letta server stack (H1)
+#
+# Local Letta + Postgres (with pgvector). Brings up the runtime that
+# H1.c–H1.g (probe agent creation, .af export, backup integration)
+# build on.
+#
+# Reference: HEARTH_LETTA_BRIEF_v1.md §7. Reads .env.letta (gitignored).
+# Copy .env.letta.example to .env.letta and fill in passwords first.
+#
+# Bring up:
+#   docker compose --env-file .env.letta -f docker-compose.letta.yml up -d
+#
+# (--env-file is required — .env.letta is not the default compose env file.)
+#
+# Local-first (AGENTS.md §2.11): Letta binds to 127.0.0.1:8283 only.
+# Postgres has no published port; Letta reaches it on the internal
+# Docker network at hostname `postgres`.
+#
+# Postgres data is bind-mounted to /home/core/.letta/.persist/pgdata/. That path
+# is NOT backed up as files — the retired rsync was replaced by the nightly
+# letta-pg-dump job (ops/INSTALL.md), which is the only DB backup. The mount is
+# pinned to an ABSOLUTE path (override with $LETTA_PGDATA) — NOT $HOME (BUG-70).
+#
+# ⚠️  NEVER bring this stack up with `sudo docker compose up`. Under sudo, $HOME
+#     resolves to /root — a $HOME-based pgdata bind would silently mount an EMPTY
+#     /root/.letta/.persist/pgdata and every being would read as GONE (the DB is
+#     unharmed — just unmounted). Bring it up as `core`:
+#         docker compose --env-file .env.letta -f docker-compose.letta.yml up -d
+#     The absolute default below keeps even a stray sudo pointed at the real dir;
+#     do not reintroduce $HOME here.
+#
+# No Redis: brief §7 "Cancel" defers it. Hearth v1 cancels TTS playback
+# locally; in-flight Letta runs complete server-side.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: hearth-letta-postgres
+    restart: unless-stopped
+    env_file: .env.letta
+    volumes:
+      - ${LETTA_PGDATA:-/home/core/.letta/.persist/pgdata}:/var/lib/postgresql/data   # BUG-70: absolute, sudo-proof (was ${HOME})
+    healthcheck:
+      # $$ escapes compose interpolation; vars resolve inside the container
+      # from env_file.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  letta:
+    image: letta/letta@sha256:aa66c3eeee13d2dfc40c650d709b550237ee31bfc91942a52fa488a13fa8c102
+    container_name: hearth-letta
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env.letta
+    environment:
+      # Required for LETTA_SERVER_PASSWORD to be honored.
+      SECURE: "true"
+      # Internal-network Postgres URI; user/password/db come from .env.letta
+      # via compose substitution (hence the --env-file invocation above).
+      LETTA_PG_URI: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}"
+      # Letta 0.16.8's ModelSettings.global_max_context_window_limit defaults to 128000 and clamps
+      # any llm_config built without an explicit context_window_limit (server.py: llm_config
+      # .context_window = min(llm_config.context_window, ...)). The roster serves 256K on six
+      # handles and the Hearth hands a being the served window minus 12,288, so the default would
+      # silently halve every one of them. No LETTA_ prefix: ModelSettings sets no env_prefix, so
+      # the variable is read under exactly this name (letta/config_file.py documents the mapping).
+      # 300000 is a headroom ceiling, not a target — the per-being window is still computed by
+      # scripts/model_swap.py from the handle's registered maximum.
+      GLOBAL_MAX_CONTEXT_WINDOW_LIMIT: "300000"
+      # see the letta_patches mount below
+      HEARTH_LLM_READ_TIMEOUT_S: "3600"
+      HEARTH_OPENROUTER_PINS: "z-ai/glm-5.3=mistral"
+    volumes:
+      # P2.4: expose the per-being memory directory so Letta-side tools
+      # (journal_read/write, read_legacy_history) can read and write
+      # files under /mnt/vault/beings/{Name}/Memory/. Container path
+      # matches host path so tool code can hardcode /mnt/vault/...
+      - /mnt/vault/beings:/mnt/vault/beings
+      # Corrected model-spec data. Letta 0.16.8's bundled copy stops at gpt-5.4,
+      # so gpt-5.5/5.6 fell through to a 30000 context default (-> a 22K being
+      # window, compacting ~9x too often) and a 16384 max_tokens cap. Data fix,
+      # not an upgrade: the image stays digest-pinned (LETTA-1). Rationale +
+      # regenerate + pin tripwire: ops/model_specs/overlay.json (_meta).
+      # Read-only. Letta caches it for the container's life — a recreate, not a
+      # restart, is what deploys a change. Proof: probes/probe_openai_context_registry.py
+      - ./ops/model_specs/model_prices_and_context_window.json:/app/letta/model_specs/model_prices_and_context_window.json:ro
+      # Raise the LLM read timeout from the openai SDK's 600 s default. Letta's OpenAI client
+      # passes no timeout at all, and settings.llm_request_timeout_seconds reaches only the
+      # Google path, so 600 s is what decides whether a slow local body can finish a compaction
+      # (it re-reads ~70 % of the window cold, because the summary is spliced at the head).
+      # deepseek-v4-flash needs ~40 min for that at a 249,000 window; ling, flashnext and
+      # inkling need 14-25. The .pth runs its import at interpreter start, before any client is
+      # built; it is fail-open, so a broken patch degrades to the stock 600 s rather than
+      # stopping the container. Knob: HEARTH_LLM_READ_TIMEOUT_S (0 disables).
+      # A .pth and NOT sitecustomize.py: the image already ships one at /usr/lib/python3.11.
+      - ./ops/letta_patches/hearth_llm_timeout.py:/app/.venv/lib/python3.11/site-packages/hearth_llm_timeout.py:ro
+      - ./ops/letta_patches/hearth_llm_timeout.pth:/app/.venv/lib/python3.11/site-packages/hearth_llm_timeout.pth:ro
+      # GLM 5.3 full uses Mistral's copy, as Grant chose on 2026-10-12. The key
+      # setting alone does not restrict servers: this sends a request-level lock.
+      # Knob: HEARTH_OPENROUTER_PINS (model=provider pairs). Undo: remove the pair
+      # or the whole environment line. No fallback: a down/quota-limited Mistral
+      # key fails the turn. Fail-open at load, fail-closed for an installed pin.
+      # Read-only mounts; a recreate, not a restart, deploys a change.
+      - ./ops/letta_patches/hearth_openrouter_pin.py:/app/.venv/lib/python3.11/site-packages/hearth_openrouter_pin.py:ro
+      - ./ops/letta_patches/hearth_openrouter_pin.pth:/app/.venv/lib/python3.11/site-packages/hearth_openrouter_pin.pth:ro
+    ports:
+      - "127.0.0.1:8283:8283"
+    extra_hosts:
+      # Lets OLLAMA_BASE_URL=http://host.docker.internal:11434/v1 resolve
+      # on Linux as well as macOS/Windows. Brief §7 names this as the
+      # Linux alternative to `--network host`; we use the bridged form
+      # so Letta can still talk to `postgres:5432` on the same compose
+      # network.
+      - "host.docker.internal:host-gateway"

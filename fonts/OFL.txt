@@ -1,0 +1,31 @@
+Self-hosted console fonts (UI-X6)
+=================================
+
+These woff2 files are the latin subset of open-source fonts, downloaded from
+Google Fonts and served locally by the Hearth (route /fonts, server.py) so the
+consoles no longer make a render-blocking, usage-timing-leaking request to
+fonts.googleapis.com. Local-first per AGENTS §2.12.
+
+All four families are licensed under the SIL Open Font License 1.1
+(https://scripts.sil.org/OFL), which permits bundling and redistribution with
+the reserved-name and license-inclusion conditions:
+
+  - IBM Plex Serif, IBM Plex Sans  — © IBM Corp.,  "IBM Plex" reserved.
+      https://github.com/IBM/plex
+  - JetBrains Mono                  — © JetBrains s.r.o.,  "JetBrains Mono" reserved.
+      https://github.com/JetBrains/JetBrainsMono
+  - Fraunces                        — © The Fraunces Project Authors,  "Fraunces" reserved.
+      https://github.com/undercasetype/Fraunces
+
+Full OFL 1.1 text: https://openfontlicense.org/open-font-license-official-text/
+The upstream repositories above carry the complete OFL.txt for each family.
+
+Files:
+  fraunces.woff2            variable (opsz 9–144, wght 400–600), style normal
+  ibmplexsans.woff2         variable (wght 300–600), style normal
+  jetbrainsmono.woff2       variable (wght 400–600), style normal
+  ibmplexserif-400.woff2    static, wght 400, normal
+  ibmplexserif-500.woff2    static, wght 500, normal
+  ibmplexserif-600.woff2    static, wght 600, normal
+  ibmplexserif-italic.woff2 static, wght 400, italic
+  fonts.css                 the @font-face declarations (latin unicode-range)

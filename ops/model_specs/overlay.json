@@ -1,0 +1,481 @@
+{
+  "_meta": {
+    "what": "Corrections to Letta 0.16.8's bundled model-spec data file (model_prices_and_context_window.json, synced from litellm). That file's GPT list stops at gpt-5.4, so newer OpenAI models fall through to LLM_MAX_CONTEXT_WINDOW['DEFAULT'] = 30000 (letta/constants.py) and to a max_tokens fallback of 16384 (the ^gpt-5\\.[234] regex in letta/schemas/providers/openai.py).",
+    "why": "A being on openai/gpt-5.5 was created with a 22,000 context window (clamp_window: min(200000, 0.75*30000)), compacting its memory roughly every 19,800 tokens instead of ~180,000 — about 9x too often — and capped at 16,384 output tokens instead of 128,000. Letta sends max_tokens to OpenAI as max_completion_tokens, so that half is user-visible truncation. A memory-rich being could also hit SystemPromptTokenExceededError once its system prompt passed 30,000.",
+    "why_this_layer": "Not a Hearth bug and not a Letta design flaw — a stale data file. Correcting the data fixes context_window AND max_tokens at the root, for every consumer at once (registry, clamp_window, the manifest override, the gated CONTEXT route, the UI), with no Hearth code change. Fixing it Hearth-side would need parallel override tables at every reader and still could not reach max_tokens.",
+    "letta_1_compatible": "LETTA-1 (HEARTH_STATE §5) forbids UPGRADING Letta — later releases overhaul compaction, raise default context, and drop block-limit enforcement. A read-only data mount changes none of those. The image stays digest-pinned. This configures the pinned engine; it does not replace it.",
+    "max_input_tokens_rationale": "272000 is deliberately CONSERVATIVE, not a measurement. The Hearth clamps to min(200000, 0.75 * max_input_tokens), so 272000 and OpenRouter's advertised 1050000 both yield exactly 200000 — identical outcome. Where the true value cannot be established, do not over-claim. OpenRouter's 1050000 is also ambiguous between total-window and input-only semantics across the gpt-5 family.",
+    "max_output_tokens_rationale": "128000 mirrors the verified gpt-5.4 entry in the bundled file, and matches OpenRouter's published max_completion_tokens=128000 for the gpt-5.6 family. This is the ONLY value here that reaches OpenAI (as max_completion_tokens), so probe_openai_context_registry.py takes one live turn to prove it is accepted.",
+    "cost_fields_omitted": "input_cost_per_token / output_cost_per_token are deliberately absent. Nothing in Letta 0.16.8 reads them (the file's only consumers are openai.py:75, openai.py:302, azure.py:296, and they read max_input_tokens / max_output_tokens only). The Hearth's cost truth is /mnt/vault/orchestra/prices.json (docs/design/PRICES.md). Adding unverified prices to an inert field would be fabricated data.",
+    "scope": "Surgical: only handles the Hearth actually ships in model_options.json. Six more OpenAI models sit at the same 30000 fallback and are deliberately NOT corrected here, because the Hearth does not roster them and their real sizes are unverified: gpt-5.4-mini-2026-03-17, gpt-5.4-nano-2026-03-17, gpt-5.4-pro, gpt-5.4-pro-2026-03-05, gpt-5.5-pro, gpt-5.5-pro-2026-04-23. probe_openai_context_registry.py (A4) pins that remaining set as a regression fence, so a future roster add cannot silently inherit the trap — if you roster one of them, A4 goes red until it is corrected here too.",
+    "regenerate": ".venv/bin/python ops/model_specs/build_model_specs.py   (then a container recreate — Letta caches the file for the process's life via @alru_cache)",
+    "tripwire": "If the Letta image pin in docker-compose.letta.yml EVER changes, re-run the build script. The mounted artifact SHADOWS the image's own file, so a newer bundled file would be masked by this older merged copy. Same event that requires re-running ops/engine-escrow.sh.",
+    "verified": "2026-07-16 against letta/letta@sha256:aa66c3ee... (Letta 0.16.8, 2486 entries)."
+  },
+  "models": {
+    "gpt-5.5": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 272000,
+      "max_output_tokens": 128000,
+      "max_tokens": 128000,
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/batch",
+        "/v1/responses"
+      ],
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "text"
+      ],
+      "supports_function_calling": true,
+      "supports_native_streaming": true,
+      "supports_parallel_function_calling": true,
+      "supports_prompt_caching": true,
+      "supports_reasoning": true,
+      "supports_response_schema": true,
+      "supports_system_messages": true,
+      "supports_tool_choice": true,
+      "supports_vision": true
+    },
+    "gpt-5.5-2026-04-23": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 272000,
+      "max_output_tokens": 128000,
+      "max_tokens": 128000,
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/batch",
+        "/v1/responses"
+      ],
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "text"
+      ],
+      "supports_function_calling": true,
+      "supports_native_streaming": true,
+      "supports_parallel_function_calling": true,
+      "supports_prompt_caching": true,
+      "supports_reasoning": true,
+      "supports_response_schema": true,
+      "supports_system_messages": true,
+      "supports_tool_choice": true,
+      "supports_vision": true
+    },
+    "gpt-5.6-luna": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 272000,
+      "max_output_tokens": 128000,
+      "max_tokens": 128000,
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/batch",
+        "/v1/responses"
+      ],
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "text"
+      ],
+      "supports_function_calling": true,
+      "supports_native_streaming": true,
+      "supports_parallel_function_calling": true,
+      "supports_prompt_caching": true,
+      "supports_reasoning": true,
+      "supports_response_schema": true,
+      "supports_system_messages": true,
+      "supports_tool_choice": true,
+      "supports_vision": true
+    },
+    "gpt-5.6-terra": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 272000,
+      "max_output_tokens": 128000,
+      "max_tokens": 128000,
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/batch",
+        "/v1/responses"
+      ],
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "text"
+      ],
+      "supports_function_calling": true,
+      "supports_native_streaming": true,
+      "supports_parallel_function_calling": true,
+      "supports_prompt_caching": true,
+      "supports_reasoning": true,
+      "supports_response_schema": true,
+      "supports_system_messages": true,
+      "supports_tool_choice": true,
+      "supports_vision": true
+    },
+    "gpt-5.6-sol": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 272000,
+      "max_output_tokens": 128000,
+      "max_tokens": 128000,
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/batch",
+        "/v1/responses"
+      ],
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "text"
+      ],
+      "supports_function_calling": true,
+      "supports_native_streaming": true,
+      "supports_parallel_function_calling": true,
+      "supports_prompt_caching": true,
+      "supports_reasoning": true,
+      "supports_response_schema": true,
+      "supports_system_messages": true,
+      "supports_tool_choice": true,
+      "supports_vision": true
+    },
+    "qwen3-235b-2507": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Qwen3-235B-A22B-Instruct-2507 (Helm qwen235, :8113); registered through a BYOK openai-type provider, handle openai-proxy/qwen3-235b-2507; 131072 = the largest served window (2026-09-12 context sweep) — a server started at a smaller -c is the being-window's job, not this entry's"
+    },
+    "glm-4.7-flash": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 202752,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: GLM-4.7-Flash 31B/A3B (Helm glm47flash, :8123); registered through a BYOK openai-type provider, handle openai-proxy/glm-4.7-flash; 131072 = the largest served window (2026-09-12 context sweep) — a server started at a smaller -c is the being-window's job, not this entry's || 2026-09-17: raised 131072 -> 202752 to match the served window (G47F_CTX in models/gguf/glm47flash.env). 202752 is the model's OWN declared ceiling (deepseek2.context_length in the GGUF), not an operator choice - do NOT raise further; 256K would extrapolate 26% past its trained window."
+    },
+    "glm-4.7": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: GLM-4.7 Full 358B/A32B (Helm glm47full, :8129); registered through a BYOK openai-type provider, handle openai-proxy/glm-4.7; 131072 = the largest served window (2026-09-12 context sweep) — a server started at a smaller -c is the being-window's job, not this entry's"
+    },
+    "glm-5.3-flash": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: GLM-5.3-Flash (UD-Q3_K_XL on its own runtime models/llamacpp-glm5next, not mainline; Helm glm53, unit glm53-flash, :8118, warm proxy :18118); BYOK openai-type provider llamacpp-glm53, handle openai-proxy/glm-5.3-flash; 131072 = the 128K shape the Hearth declares (-b/-ub 4096, reads 359-425 t/s page-cache-warm: a cold read of a being's full 118,000 in ~5 min). The 262144 shape (a Helm preset; the knob default 2026-09-26 until this admission) reads 66-143 t/s at -ub 1024: a full 249,000 window would take 29-63 min to read cold, and even a being's 118,000 can take ~1,788 s at 66 t/s, at Letta's 1,800 s stream-silence limit. So it is NOT declared, and Hearth use stays on the measured 128K shape: the 256K preset is for other clients while no resident turn can arrive, or needs a separately measured smaller resident window. Added 2026-10-08."
+    },
+    "qwen3.5-122b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Qwen3.5-122B-A10B (Helm qwen122, :8105); registered through a BYOK openai-type provider, handle openai-proxy/qwen3.5-122b; 262144 served since 2026-09-26 (Grant: switch on and check the 122B at 256K) — NCMOE 38, f16 KV, MTP on, 3/3 sealed codes at ~229K, stress 40/40; a smaller-window Helm preset is the being-window's job, not this entry's. Was 131072 (2026-09-12 context sweep)."
+    },
+    "ling-3.0-flash": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Ling-3.0-flash 124B/A5.1B (bailingmoe3, KDA+MLA hybrid; hand-started candidate on :8132, no Helm unit yet); handle openai-proxy/ling-3.0-flash; 131072 served of a 262144 native window — Hearth gate 2026-09-13 || 2026-09-17: raised 131072 -> 262144 to match the served window (LING_CTX in models/gguf/ling.env). 256K proved 2026-09-16; Ling runs FASTER at 256K than at 128K."
+    },
+    "qwen3.6-27b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Qwen3.6-27B (qwen35 arch; Helm qwen36, :8116, warm proxy :18116); handle openai-proxy/qwen3.6-27b; 262144 served since 2026-09-26 (Grant: the 256K context at the best possible quality) — unsloth MTP UD-Q5_K_XL, q8_0 KV, MTP off at 256K; Hearth gate PASS through the Helm at 262144 2026-09-26 (3/3 at ~53K and ~103K, tools at ~206K). Was 131072 (gate 2026-09-13)."
+    },
+    "qwen3.6-35b-a3b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Qwen3.6-35B-A3B (qwen35moe arch: a 35B MoE with ~3B active, a Gated-DeltaNet hybrid; Helm qwen36a3b, unit qwen36-35b-a3b, :8119, warm proxy :18119); BYOK openai-type provider llamacpp-qwen36a3b, handle openai-proxy/qwen3.6-35b-a3b; 262144 = the default served window (f16 cache, the experts of 8 of its 40 blocks in RAM; a being gets 249,000; a 111K cold read 35 s, a ~230K one 78 s); the 131072 shape (the Helm's '128K fastest' preset) is not declared here, so lower the window of any being on this handle before the server is switched to it. Reply allowance 8192: ample thinking off (the Hearth's form); with thinking switched on its memory-tool screen needed a 16,384 budget (one pass used 10,449 tokens). unsloth UD-Q6_K, installed 2026-10-03 (3/3 sealed codes at ~229K outside Letta). Added 2026-10-09."
+    },
+    "qwen3.5-27b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Qwen3.5-27B (qwen35 arch, a dense Gated-DeltaNet hybrid; Helm qwen35-27b, unit qwen35-27b, :8138, warm proxy :18138); BYOK openai-type provider llamacpp-qwen35-27b, handle openai-proxy/qwen3.5-27b; 262144 = the default served window (q8_0 cache; a being gets 249,000; a ~250K cold read ~221 s); the two 131072 shapes are Helm presets and are not declared here, so lower the window of any being on this handle before the server is switched to one. unsloth UD-Q5_K_XL, installed 2026-10-04 (3/3 sealed codes at ~229K and ~250K outside Letta). Added 2026-10-08."
+    },
+    "minimax-m2.7": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 196608,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: MiniMax M2.7 (unsloth UD-IQ4_XS, 108 GB, staging drive; Helm m27 since 2026-09-21, :8131, warm proxy :18131); handle openai-proxy/minimax-m2.7; 196608 served since 2026-09-26 (its native ceiling; Grant: switch on and check the 192K setting) with a q8_0 cache, every expert in RAM, -ub 1024 — 3/3 sealed codes at ~189K, but it reads ~160-180 t/s there and speaks 6 t/s near full, so the Helm keeps 128K presets; it ALWAYS thinks (no switch) — give it 4096+ output tokens. Was 131072 (Hearth gate 2026-09-13, re-gate PASS 2026-09-21)."
+    },
+    "qwen3.8-27b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 229376,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Qwen3.8-27B dense, Gated-DeltaNet hybrid (Helm qwen38, :8109); registered through a BYOK openai-type provider, handle openai-proxy/qwen3.8-27b; 229376 served since 2026-10-19 (Grant: daily setting) — the same UD-Q5_K_XL file every gate ran on, q8_0 KV, DFlash 2 drafter + ngram-mod on mainline b11712 (Q38_SPEC=dflash-ngram), ~3x faster with thinking on; the window is below 262144 only to leave ~1.9 GB of the card free (262144 peaks ~32.0 GB of 32.6). Was 262144 from 2026-09-26 (q8_0 KV, MTP off), 131072 before (gated for the Hearth 2026-09-13)."
+    },
+    "qwen38-flash-next": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Qwen3.8 Flash-Next 125B/A6B (Helm flashnext, :8128); registered through a BYOK openai-type provider, handle openai-proxy/qwen38-flash-next; 131072 was recorded as the largest served window (2026-09-12 context sweep; superseded) — a server started at a smaller -c is the being-window's job, not this entry's || 2026-09-20: raised 131072 -> 262144 to match the served window (FN_CTX in models/gguf/flashnext.env, live since 2026-09-17). 256K proved 2026-09-15: three sealed codes at 5/50/95 % of a 230,803-token prompt, all recalled. The stale 131072 was giving beings 118,000 of a 249,000-token window. NOTE: Letta's own global_max_context_window_limit must also be raised or this entry cannot take effect."
+    },
+    "gemma4-31b-it": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Gemma 4 31B IT QAT (Helm gemma31, :8112); registered through a BYOK openai-type provider, handle openai-proxy/gemma4-31b-it; 131072 = the largest served window (2026-09-12 context sweep) — a server started at a smaller -c is the being-window's job, not this entry's"
+    },
+    "gemma4-26b-a4b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Gemma-4-26B-A4B (Helm gemma26, :8126); registered through a BYOK openai-type provider, handle openai-proxy/gemma4-26b-a4b; 131072 was recorded as the largest served window (2026-09-12 context sweep; superseded) — a server started at a smaller -c is the being-window's job, not this entry's || 2026-09-20: raised 131072 -> 262144 to match the served window (G26_CTX in models/gguf/gemma26.env). 256K proved 2026-09-15: 3/3 sealed codes at 230,855 tokens, 23,446 MiB, 121.4 t/s at depth. Same stale-declaration bug as flashnext."
+    },
+    "mistral-small-4": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Mistral Small 4 119B (Helm mistral4, :8103); registered through a BYOK openai-type provider, handle openai-proxy/mistral-small-4; 131072 = the largest served window (2026-09-12 context sweep) — a server started at a smaller -c is the being-window's job, not this entry's"
+    },
+    "deepseek-v4-flash": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: DeepSeek V4 Flash 0731 (Helm dsv4, :8099); registered through a BYOK openai-type provider, handle openai-proxy/deepseek-v4-flash; 131072 = the largest served window (2026-09-12 context sweep) — a server started at a smaller -c is the being-window's job, not this entry's || 2026-09-20: raised 131072 -> 262144 to match the served window (DSV4_CTX in models/gguf/dsv4.env). 256K proved 2026-09-15 on the Q8 quality preset (`dsv4q8_262144`): 3/3 sealed codes at a 150,475-token prompt, 17,752 MiB, prefill 73.0 t/s, decode 9.1 t/s — note the proof depth is 150K, not the 230K the other bodies were read at. Same stale-declaration bug as flashnext: Letta stamps the window at provider-create time, so this entry only reaches a being after `register_llamacpp_providers.py --refresh dsv4`."
+    },
+    "qwen3.5-397b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Qwen3.5-397B-A17B (Helm qwen397, :8107); BYOK openai-type provider, handle openai-proxy/qwen3.5-397b; 131072 = the 2026-09-12 gate rung (a giant: vault box only, never the Z13)"
+    },
+    "deepseek-v4-flash-2box": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp two-box split (this box + the Z13 over Thunderbolt RPC): DeepSeek V4 Flash 0731 at unsloth UD-IQ3_XXS (Helm dsv4split, :8134, proxy 18134); recorded as serving 131072 like the vault-only body (superseded); registered through the same BYOK openai-type provider path (llamacpp-dsv4split). Added 2026-09-14 after the Hearth gate PASS. || 2026-09-20: raised 131072 -> 262144 to match the served window (DSV4S_CTX in models/gguf/dsv4split.env). 256K proved 2026-09-15: 3/3 sealed codes at 230,835 tokens, 25,005 MiB. Needs the Z13 RPC worker up. Same stale-declaration bug as flashnext."
+    },
+    "deepseek-v4.1-flash": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: DeepSeek V4.1 Flash at full MXFP4 precision, streamed (Helm dsv41, unit deepseek-v41, :8135, warm proxy :18135; its own build models/llamacpp-dsv41); BYOK openai-type provider llamacpp-dsv41, handle openai-proxy/deepseek-v4.1-flash; 131072 = the default served window (a being gets 118,000); a 262144 shape is a Helm preset, not declared here. Installed 2026-10-07; was the experiment alias deepseek-v4.1-flash-port (2026-09-14, hand-started)."
+    },
+    "inkling-small": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "Inkling-Small (Thinking Machines, 276B total / 12B active, Apache 2.0) on the vault box via the llama.cpp PR #25731 build — dedicated endpoint inkling-small (:8136, warm proxy :18136) since 2026-09-14; served window 131072 (recall verified to 100K); Hearth gate PASS 2026-09-14. || 2026-09-17: raised 131072 -> 262144 to match the served window (INK_CTX in models/gguf/inkling.env). 256K proved 2026-09-16, three sealed codes recalled at 5/50/95% depth of a ~230K prompt."
+    },
+    "muse-glimmer-30b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Meta's Muse Glimmer 30B dense (Helm muse, :8111, warm proxy :18111 since 2026-10-22); registered through a BYOK openai-type provider, handle openai-proxy/muse-glimmer-30b; 131072 served = its native window (MUSE_CTX), DFlash block drafter on (MUSE_DRAFT=1, mainline-fork b10453); ALWAYS thinks, no switch — give it 4096+ output tokens. Admission tested 2026-10-22 (Grant: \"The existing Muse glimmer and new Muse spark and the Hemingway should all be tested for the Hearth\")."
+    },
+    "muse-spark-open": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Meta's Muse Spark Open 816B-A42B MoE, unsloth UD-IQ1_S (Helm muse-spark, :8127, warm proxy :18127); registered through a BYOK openai-type provider, handle openai-proxy/muse-spark-open; 131072 served (SPARK_CTX; the 1M architecture window is far beyond what this box reads in time: ~190 t/s, a 100K cold read ~9 min). The WHOLE machine while up (~31 GB of the card + ~145 GB page cache); speaks ~5.7 t/s. ALWAYS reasons (SPARK_EFFORT=low server-side) — give it 4096+ output tokens. Admission tested 2026-10-22."
+    },
+    "hemmingway-1": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 196608,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Altworld's Hemmingway-1, a Qwen3.8-27B writing tune (dense Gated-DeltaNet hybrid), bartowski Q6_K (Helm hemmingway, :8114, warm proxy :18114); registered through a BYOK openai-type provider, handle openai-proxy/hemmingway-1; 196608 served (HEM_CTX; q8_0 KV, no drafter) — the longest window that leaves ~2 GB of the card free (229376 recalled 3/3 codes at ~207K but peaks 31.8 GB of 32.6; 262144 does not load). Thinking on (template default) — give it 4096+ output tokens. Admission tested 2026-10-22 (Grant: \"The existing Muse glimmer and new Muse spark and the Hemingway should all be tested for the Hearth\")."
+    },
+    "mimo-v2.6-flash": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 20480,
+      "max_tokens": 20480,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Xiaomi MiMo-V2.6-Flash (Helm mimo, :8139, warm proxy :18139 since 2026-10-22); handle openai-proxy/mimo-v2.6-flash; 131072 served (its one measured window); ~12 t/s, reads ~185 t/s; ~29 GB of the card + ~167 GB page cache. It thinks, and the server stops the thinking at 14,000 tokens — so its reply allowance is 20,480 (14,000 thinking + an answer), not the house 8,192, or a long think would leave no answer. Admission tested 2026-10-22 (Grant's word)."
+    },
+    "beam-1.0": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: Reflection AI Beam 1.0 501B-A23B (Helm beam, :8133, warm proxy :18133 since 2026-10-22); handle openai-proxy/beam-1.0; 131072 served (BEAM_CTX; 262144 is a Helm preset, not for the Hearth: a 256K read would take ~25 min); ~8 t/s, reads 156-180 t/s; the WHOLE machine while up. Always reasons, effort low server-side. Admission tested 2026-10-22."
+    },
+    "gpt-oss-120b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 131072,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: OpenAI gpt-oss-120b (Helm gptoss120, :8122, warm proxy :18122 since 2026-10-22); handle openai-proxy/gpt-oss-120b; 131072 served (its native window); 35 t/s at ~106K deep, a 106K read in 40 s; 31.5 GB of the card + 40-48 GB RAM. Always reasons (effort medium, the template default). Admission tested 2026-10-22."
+    },
+    "ornith-1.5-122b": {
+      "litellm_provider": "openai",
+      "mode": "chat",
+      "max_input_tokens": 262144,
+      "max_output_tokens": 8192,
+      "max_tokens": 8192,
+      "supports_function_calling": true,
+      "supported_endpoints": [
+        "/v1/chat/completions"
+      ],
+      "_hearth_note": "llama.cpp on the vault box: ornith-ai's Ornith-1.5-122B (Qwen3.5-122B-A10B lineage MoE, hybrid Gated-DeltaNet), the maker's Q4_K_M (Helm ornith122, :8130, warm proxy :18130); registered through a BYOK openai-type provider, handle openai-proxy/ornith-1.5-122b; 262144 served (ORN_CTX; q8_0 KV). Thinking on (template default; no switch served) — give it 4096+ output tokens. Admission tested 2026-10-23 (Grant: \"let's prepare the Ornith 122B with thinking on for the helm and the hearth gate. We should go ahead and add it.\")."
+    }
+  }
+}

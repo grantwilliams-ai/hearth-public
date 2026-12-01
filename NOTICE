@@ -1,0 +1,12 @@
+The Hearth
+Copyright 2026 Grant Williams
+
+Built with heavy AI assistance from multiple labs.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It is an independent wrapper around Letta (https://github.com/letta-ai/letta), which is also
+licensed under Apache-2.0. Letta itself is not included; it runs as a separate, pinned container.
+The Hearth is not affiliated with Letta or with any model provider.
+
+The web fonts in fonts/ are distributed under the SIL Open Font License 1.1 (see fonts/OFL.txt).

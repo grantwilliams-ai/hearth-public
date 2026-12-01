@@ -1,0 +1,4 @@
+{
+  "__doc__": "Copy this file to openai_facade_tokens.json (gitignored) and replace the entries. Each key is a bearer token a client sends as 'Authorization: Bearer <token>'; each value is the list of being NAMES that token may reach as OpenAI models. Mint a high-entropy token with:  python3 -c \"import secrets;print('sk-hearth-'+secrets.token_urlsafe(32))\"  . Keys starting with '__' are ignored. Restart the Hearth server after editing (no hot-reload).",
+  "sk-hearth-REPLACE-ME-WITH-A-LONG-RANDOM-TOKEN": ["ExampleBeingName"]
+}

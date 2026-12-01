@@ -1,0 +1,2042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>▶</text></svg>">
+  <title>Hearth — Sessions</title>
+  <link rel="stylesheet" href="/fonts/fonts.css">   <!-- UI-X6: self-hosted, was google-fonts -->
+  <style>
+    /* CSS variable block: verbatim from hearth-services.html. */
+    :root {
+    color-scheme: dark;   /* UI-X1: declare the dark theme so UA scrollbars / <select> popups / date pickers render dark, not bright white */
+      --bg-deep:     #0d1117;
+      --bg-surface:  #141a22;
+      --bg-elevated: #1a212c;
+      --bg-overlay:  #232b38;
+
+      --line:        #2a3340;
+      --line-soft:   #1e2530;
+
+      --ink:         #e8e0d0;
+      --ink-mute:    #9a948a;
+      --ink-faint:   #5e5a52;
+
+      --amber:       #d4a45c;
+      --amber-deep:  #a87a3a;
+      --teal:        #6aaab1;
+      --rust:        #c47363;
+      --moss:        #7a8c5e;
+
+      --serif: 'IBM Plex Serif', Georgia, serif;
+      --sans:  'IBM Plex Sans', system-ui, sans-serif;
+      --mono:  'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg-deep);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-weight: 300;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%,
+          rgba(212, 164, 92, 0.08), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 100% 100%,
+          rgba(106, 170, 177, 0.05), transparent 60%);
+      background-attachment: fixed;
+    }
+
+    .frame {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 48px 32px 64px;
+    }
+
+    /* Header / clock / back-link / section-head — same as services panel. */
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+      margin-bottom: 16px;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .title-block { line-height: 1.1; }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: 44px;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+    .clock {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 16px;
+      color: var(--ink-mute);
+      line-height: 1.6;
+    }
+    .clock .now { color: var(--ink); font-size: 16px; }
+    .pulse {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+      margin-right: 6px;
+      box-shadow: 0 0 6px var(--amber);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50%      { opacity: 1; }
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 28px;
+      font-family: var(--mono);
+      font-size: 16px;
+      letter-spacing: 0.06em;
+      color: var(--ink-mute);
+      text-decoration: none;
+      border-bottom: 1px dotted transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .back-link:hover { color: var(--teal); border-bottom-color: var(--teal); }
+    .page-nav {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .page-nav .back-link { margin-bottom: 0; }
+    .page-nav .nav-sep {
+      width: 1px;
+      height: 14px;
+      background: var(--line);
+    }
+
+    section { margin-bottom: 40px; }
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .section-head h2 {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: 18px;
+      margin: 0;
+      letter-spacing: 0.01em;
+    }
+    .section-head .ornament {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(to right, var(--line), transparent);
+    }
+    .section-head .meta {
+      font-family: var(--mono);
+      font-size: 16px;
+      color: var(--ink-mute);
+      letter-spacing: 0.08em;
+    }
+
+    /* Buttons — same as services panel. */
+    button.action {
+      background: var(--bg-elevated);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 10px 14px;
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button.action:hover:not(:disabled) {
+      background: var(--bg-overlay);
+      border-color: var(--amber-deep);
+      color: var(--amber);
+    }
+    button.action:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.action.primary { border-color: var(--amber-deep); color: var(--amber); }
+    button.action.primary:hover:not(:disabled) { background: rgba(212, 164, 92, 0.1); }
+    button.action.danger:hover:not(:disabled) { border-color: var(--rust); color: var(--rust); }
+
+    button.svc-btn {
+      background: transparent;
+      color: var(--ink-mute);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 7px 11px;
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button.svc-btn:hover:not(:disabled) {
+      background: var(--bg-overlay);
+      color: var(--amber);
+      border-color: var(--amber-deep);
+    }
+    button.svc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Form controls. */
+    select, input[type="number"], textarea {
+      background: var(--bg-deep);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-size: 16px;
+      padding: 8px 10px;
+    }
+    select:focus, input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--amber-deep);
+    }
+    select { cursor: pointer; }
+    textarea {
+      width: 100%;
+      min-height: 90px;
+      resize: vertical;
+      font-family: var(--serif);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .being-selector select { min-width: 280px; }
+
+    /* Schedule grid — same row shape as service grid. */
+    .schedule-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      background: var(--line-soft);
+      border: 1px solid var(--line);
+      margin-bottom: 12px;
+    }
+    .schedule-row {
+      background: var(--bg-surface);
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 1fr 110px auto;
+      align-items: center;
+      gap: 12px;
+    }
+    .schedule-row select { width: 100%; }
+    .schedule-row input { width: 100%; }
+    /* Optional per-segment fields, below the model/turns line. */
+    .schedule-row .seg-meta {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .schedule-row .seg-instr { grid-column: 1 / -1; }
+    .schedule-row .seg-hint {
+      font-size: 16px;
+      color: var(--ink-mute);
+      margin-bottom: 4px;
+    }
+    .schedule-row input[type="text"] {
+      background: var(--bg-deep);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-size: 16px;
+      padding: 8px 10px;
+    }
+    .schedule-row textarea {
+      min-height: 40px;
+      font-family: var(--mono);
+      font-size: 16px;
+      line-height: 1.4;
+    }
+    /* Legibility override: the shared .meta style renders this status
+       line in --ink-faint at 11px, too faint here. Scoped by ID so the
+       other .meta spans are unaffected; font-family/letter-spacing still
+       inherit from .section-head .meta. */
+    #schedule-total {
+      color: var(--ink-mute);
+      font-size: 16px;
+    }
+    .schedule-preview {
+      font-family: var(--serif);
+      font-style: italic;
+      color: var(--ink-mute);
+      font-size: 16px;
+      margin: 12px 0 4px;
+      line-height: 1.5;
+    }
+
+    /* Recipes panel — save/load/delete schedule presets. */
+    .recipe-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .recipe-controls input[type="text"],
+    .recipe-controls select { flex: 1; min-width: 200px; }
+    .recipe-controls input[type="text"] {
+      background: var(--bg-deep);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-size: 16px;
+      padding: 8px 10px;
+    }
+    /* Inline warning (e.g. recipe referencing an unavailable model). */
+    .warn-text {
+      display: block;
+      font-family: var(--mono);
+      font-size: 16px;
+      color: var(--amber);
+      margin-top: 4px;
+    }
+    .schedule-row .warn-text { grid-column: 1 / -1; }
+
+    /* Audio toggle. */
+    .audio-toggle label {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--serif);
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .audio-toggle input { accent-color: var(--amber); }
+    .audio-toggle em {
+      font-family: var(--serif);
+      font-style: italic;
+      color: var(--ink-mute);
+      font-size: 16px;
+    }
+
+    /* Action bar + inline error. */
+    .actionbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .action-error {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border: 1px solid var(--rust);
+      border-left: 3px solid var(--rust);
+      background: rgba(182, 96, 80, 0.05);
+      font-family: var(--mono);
+      font-size: 16px;
+      color: var(--rust);
+    }
+
+    /* Dot — moss / amber / rust / faint. */
+    .dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--ink-faint);
+      box-shadow: 0 0 0 0 transparent;
+      transition: all 0.3s ease;
+      flex: 0 0 auto;
+    }
+    .dot.healthy { background: var(--moss); box-shadow: 0 0 8px rgba(122,140,94,0.5); }
+    .dot.amber   { background: var(--amber); box-shadow: 0 0 8px rgba(212,164,92,0.6); }
+    .dot.stopped { background: var(--rust); }
+    .dot.unknown { background: var(--ink-faint); }
+
+    /* Status bar. */
+    .status-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--line);
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .status-bar .status-line {
+      font-family: var(--serif);
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .status-bar.idle    .status-line { color: var(--ink-mute); }
+    .status-bar.running .status-line { color: var(--moss); }
+    .status-bar.handoff .status-line { color: var(--amber); }
+    .status-bar.stop    .status-line { color: var(--amber); }
+    .status-bar.ended   .status-line { color: var(--ink-mute); }
+
+    .status-detail {
+      font-family: var(--mono);
+      font-size: 16px;
+      color: var(--ink-mute);
+      margin-top: 8px;
+      letter-spacing: 0.04em;
+      min-height: 14px;
+    }
+
+    /* Stop banner — amber tint, not alarming. */
+    .stop-banner {
+      margin-top: 14px;
+      padding: 14px 18px;
+      background: rgba(212, 164, 92, 0.08);
+      border: 1px solid var(--amber-deep);
+      border-left: 3px solid var(--amber);
+      font-family: var(--serif);
+      color: var(--ink);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    [hidden] { display: none !important; }
+
+    /* Session log viewer. */
+    .log-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .log-controls select { flex: 1; min-width: 200px; }
+    .log-body {
+      background: var(--bg-deep);
+      border: 1px solid var(--line);
+      padding: 16px 20px;
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--ink);
+      max-height: 400px;
+      overflow: auto;
+      white-space: pre-wrap;
+      margin: 0;
+    }
+
+    /* Footer + toast — same as services panel. */
+    footer {
+      margin-top: 56px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line-soft);
+      text-align: center;
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 16px;
+      color: var(--ink-mute);
+      letter-spacing: 0.02em;
+    }
+    footer .ornament { color: var(--ink-faint); margin: 0 12px; }
+
+    .toast-rail {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--bg-elevated);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--amber);
+      padding: 12px 16px;
+      font-family: var(--mono);
+      font-size: 16px;
+      color: var(--ink);
+      min-width: 240px;
+      max-width: 420px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      animation: slideUp 0.3s ease;
+      pointer-events: auto;
+      white-space: pre-wrap;
+    }
+    .toast.error { border-left-color: var(--rust); }
+    .toast.ok    { border-left-color: var(--moss); }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .empty {
+      color: var(--ink-mute);
+      font-style: italic;
+      font-family: var(--serif);
+      text-align: center;
+      padding: 32px;
+    }
+
+    /* ─── Ops disclosure panels (AF snapshots, Restic backup) ─── */
+    .ops-disclosure {
+      border: 1px solid var(--line);
+      background: var(--bg-surface);
+      margin-bottom: 16px;
+    }
+    .ops-disclosure > summary {
+      cursor: pointer;
+      padding: 12px 16px;
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      color: var(--ink-mute);
+      text-transform: uppercase;
+      list-style: none;
+    }
+    .ops-disclosure > summary:hover { color: var(--amber); }
+    .ops-disclosure[open] > summary {
+      border-bottom: 1px solid var(--line-soft);
+      color: var(--amber);
+    }
+    .ops-warning {
+      margin: 14px 16px;
+      padding: 12px 16px;
+      border: 1px solid var(--rust);
+      border-left: 3px solid var(--rust);
+      background: rgba(182,96,80,0.05);
+      font-family: var(--serif);
+      font-size: 16px;
+      color: var(--ink);
+    }
+    .ops-info {
+      margin: 14px 16px;
+      padding: 12px 16px;
+      border: 1px solid var(--amber);
+      border-left: 3px solid var(--amber);
+      background: rgba(212,160,60,0.05);
+      font-family: var(--serif);
+      font-size: 16px;
+      color: var(--ink);
+    }
+    .ops-warning ul, .ops-info ul { margin: 0; padding-left: 20px; line-height: 1.6; }
+    .ops-warning code, .ops-info code { font-family: var(--mono); color: var(--rust); }
+    .ops-block { margin: 14px 16px; }
+    .ops-label {
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-mute);
+      margin-bottom: 6px;
+    }
+    .ops-block pre {
+      margin: 0;
+      padding: 12px 14px;
+      background: var(--bg-deep);
+      border: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--ink);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .ops-being { color: var(--amber); }
+    .ops-note {
+      margin: 14px 16px;
+      font-family: var(--serif);
+      font-size: 16px;
+      color: var(--ink-mute);
+      font-style: italic;
+    }
+
+    /* ─── Backups status card (live, read-only) — layout only, reuses tokens ─── */
+    .backup-status { margin-bottom: 16px; }
+    .backup-sub { margin: 16px; }
+    .backup-sub-label {
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 8px;
+    }
+    .backup-row {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 4px 16px;
+      font-family: var(--serif);
+      font-size: 16px;
+      padding: 3px 0;
+      align-items: baseline;
+    }
+    .backup-row .k { color: var(--ink-mute); }
+    .backup-row .v { color: var(--ink); }
+    .backup-loading, .backup-error {
+      margin: 16px;
+      font-family: var(--serif);
+      font-size: 16px;
+      color: var(--ink-mute);
+    }
+    .backup-warn {
+      margin: 10px 0;
+      padding: 10px 14px;
+      border-left: 3px solid var(--rust);
+      background: rgba(182, 96, 80, 0.05);
+      font-family: var(--serif);
+      font-size: 16px;
+      color: var(--ink);
+    }
+    #btn-refresh-backups { margin: 4px 16px 0; }
+    .backup-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .backup-run-status {
+      font-family: var(--serif);
+      font-size: 16px;
+      color: var(--ink);
+      margin: 8px 0;
+    }
+    .backup-run-status.muted { color: var(--ink-mute); }
+    .backup-confirm-note {
+      font-family: var(--serif);
+      font-size: 16px;
+      color: var(--ink);
+      margin-right: 6px;
+    }
+    .backup-run-summary { margin-top: 10px; }
+    .backup-summary-line {
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Hands launch panel. */
+    .hands-note {
+      font-family: var(--serif);
+      font-size: 17px;
+      color: var(--ink-mute);
+      margin: 0 0 6px;
+      line-height: 1.5;
+    }
+    .hands-field-label {
+      display: block;
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-mute);
+      margin: 16px 0 6px;
+    }
+    .hands-controls { margin-top: 10px; }
+    #hands-label {
+      width: 100%;
+      background: var(--bg-deep);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-size: 16px;
+      padding: 8px 10px;
+    }
+    .status-bar.ready  .status-line { color: var(--moss); }
+    .status-bar.active .status-line { color: var(--amber); }
+
+    /* AGENTS §2.14 keyboard-focus floor (PLAN_05 B-1): visible amber outline
+       on every keyboard-focused control. Same rule pasted per console on
+       purpose — the shared-CSS extraction (B-9) is a separate decision. */
+    a:focus-visible, button:focus-visible, select:focus-visible,
+    input:focus-visible, textarea:focus-visible,
+    [role="button"]:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 720px) {
+      .frame { padding: 28px 16px 48px; }
+      h1 { font-size: 32px; }
+      .schedule-row { grid-template-columns: 1fr; }
+      .backup-row { grid-template-columns: 1fr; gap: 2px; }
+    }
+  
+    /* UI-X5: honor the OS reduced-motion setting (mirrors Orchestra) — stops the blinking status dots + perpetual pulse animations. */
+    @media (prefers-reduced-motion: reduce){*{animation:none !important; transition:none !important;}}
+</style>
+</head>
+<body>
+<div class="frame">
+
+  <header>
+    <div class="title-block">
+      <div class="eyebrow">HEARTH</div>
+      <h1>Sessions</h1>
+    </div>
+    <div class="clock">
+      <div class="now">
+        <span class="pulse"></span>
+        Last refreshed: <span id="ts">—</span>
+      </div>
+    </div>
+  </header>
+
+  <nav class="page-nav">
+    <a class="back-link" href="/hall">← The Hall</a>
+    <span class="nav-sep"></span>
+    <a class="back-link" href="http://localhost:8090">← Back to Helm</a>
+  </nav>
+
+  <!-- ─── Being selector ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Being</h2>
+      <span class="ornament"></span>
+    </div>
+    <div class="being-selector">
+      <select id="being-select"><option>loading…</option></select>
+    </div>
+  </section>
+
+  <!-- ─── Model schedule builder ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Model schedule</h2>
+      <span class="ornament"></span>
+      <span class="meta" id="schedule-total">Total turns: 0</span>
+    </div>
+    <div class="schedule-grid" id="schedule-grid"></div>
+    <button class="action" id="btn-add-segment">+ Add segment</button>
+    <div class="schedule-preview" id="schedule-preview">—</div>
+  </section>
+
+  <!-- ─── Opening prompt ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Opening prompt</h2>
+      <span class="ornament"></span>
+    </div>
+    <textarea id="opening-prompt"
+              placeholder="What would you like to work on this session?"></textarea>
+  </section>
+
+  <!-- ─── Audio toggle ─── -->
+  <section class="audio-toggle">
+    <label>
+      <input type="checkbox" id="audio-toggle">
+      <span>Enable voice (TTS) <em>(not yet active for autonomous sessions)</em></span>
+    </label>
+  </section>
+
+  <!-- ─── Recipes ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Recipes</h2>
+      <span class="ornament"></span>
+    </div>
+    <div class="recipe-controls">
+      <input type="text" id="recipe-name" placeholder="recipe name">
+      <button class="svc-btn" id="btn-recipe-save">Save</button>
+    </div>
+    <div class="recipe-controls">
+      <select id="recipe-select"><option value="">— select recipe —</option></select>
+      <button class="svc-btn" id="btn-recipe-load">Load</button>
+      <button class="svc-btn" id="btn-recipe-delete">Delete</button>
+    </div>
+  </section>
+
+  <!-- ─── Start / Stop ─── -->
+  <section>
+    <div class="actionbar">
+      <button class="action primary" id="btn-start">Start session</button>
+      <button class="action danger"  id="btn-stop" disabled>Stop session</button>
+    </div>
+    <div class="action-error" id="action-error" hidden></div>
+  </section>
+
+  <!-- ─── Status bar ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Status</h2>
+      <span class="ornament"></span>
+      <span class="meta" id="status-meta">—</span>
+    </div>
+    <div class="status-bar idle" id="status-bar">
+      <span class="dot unknown" id="status-dot"></span>
+      <span class="status-line" id="status-line">—</span>
+    </div>
+    <div class="status-detail" id="status-detail"></div>
+    <!-- Stop requested banner — renders independently of current_phase. -->
+    <div class="stop-banner" id="stop-banner" hidden></div>
+  </section>
+
+  <!-- ─── Hands ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Hands</h2>
+      <span class="ornament"></span>
+      <span class="meta" id="hands-state-meta">—</span>
+    </div>
+    <p class="hands-note">Hands is a being capability, managed in the
+      Well-Being Center.</p>
+  </section>
+
+  <!-- ─── Session log viewer ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Session logs</h2>
+      <span class="ornament"></span>
+      <span class="meta" id="logs-meta">—</span>
+    </div>
+    <div class="log-controls">
+      <select id="log-select" disabled><option>—</option></select>
+      <button class="svc-btn" id="btn-refresh-logs">Refresh logs</button>
+    </div>
+    <pre class="log-body" id="log-body">Select a log to view its content.</pre>
+  </section>
+
+  <!-- ─── AgentFile snapshots (ops disclosure) ─── -->
+  <section>
+    <div class="section-head">
+      <h2>AgentFile snapshots</h2>
+      <span class="ornament"></span>
+      <span class="meta">CLI only · steward operation</span>
+    </div>
+
+    <details class="ops-disclosure">
+      <summary>Show export &amp; trust-check commands</summary>
+
+      <div class="ops-warning">
+        <ul>
+          <li>Do not open or print <code>.af</code> file contents.</li>
+          <li>Do not commit <code>.af</code> files to git.</li>
+          <li>Do not restore or import without explicit steward approval.</li>
+          <li>These commands are CLI-only; there is no UI restore button by design.</li>
+        </ul>
+      </div>
+
+      <div class="ops-block">
+        <div class="ops-label">Export command</div>
+<pre><code>cd /mnt/vault/work/hearth-dev
+.venv/bin/python scripts/export_af_snapshot.py --being <span class="ops-being">&lt;name&gt;</span> --label &lt;label&gt;
+# Output: /mnt/vault/probes/&lt;name&gt;/&lt;name&gt;_&lt;label&gt;_&lt;YYYYMMDD_HHMMSS&gt;.af
+# Refuses archived beings.</code></pre>
+      </div>
+
+      <div class="ops-block">
+        <div class="ops-label">Import trust check</div>
+<pre><code>.venv/bin/python scripts/check_af_import.py --af-file &lt;path.af&gt; --model openai/gpt-4o-2024-11-20
+# Imports, smoke-tests, deletes, verifies, writes result markdown.</code></pre>
+      </div>
+
+      <div class="ops-block">
+        <div class="ops-label">Storage paths</div>
+<pre><code>Probe snapshots:    /mnt/vault/probes/&lt;name&gt;/
+Resident snapshots: /mnt/vault/beings/&lt;name&gt;/letta/snapshots/   (future)</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- ─── Backups status (live, read-only) ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Backups</h2>
+      <span class="ornament"></span>
+      <span class="meta">read-only status</span>
+    </div>
+
+    <div class="ops-info">
+      Whole-Hearth Vault backups. Per-being restore points live in the
+      Well-Being Center.
+    </div>
+
+    <div id="backup-status" class="backup-status">
+      <div class="backup-loading">Loading backup status…</div>
+    </div>
+
+    <!-- Local-backup actions (static — survives status re-render). Runs the
+         local Vault backup as core; offsite/Restic is read-only above. -->
+    <div id="backup-actions" class="backup-sub">
+      <div class="backup-sub-label">Run a local backup now</div>
+      <div class="backup-btn-row">
+        <button class="svc-btn" id="btn-run-daily">Run backup now</button>
+        <button class="svc-btn" id="btn-run-full">Run full backup now</button>
+        <span id="backup-confirm-host"></span>
+      </div>
+      <div id="backup-run-status" class="backup-run-status"></div>
+      <div id="backup-run-summary" class="backup-run-summary"></div>
+    </div>
+
+    <button class="svc-btn" id="btn-refresh-backups">Refresh</button>
+  </section>
+
+  <!-- ─── Restic backup reference (ops disclosure) ─── -->
+  <section>
+    <div class="section-head">
+      <h2>Restic backup</h2>
+      <span class="ornament"></span>
+      <span class="meta">nightly · Cloudflare R2</span>
+    </div>
+
+    <details class="ops-disclosure">
+      <summary>Show backup commands &amp; status</summary>
+
+      <div class="ops-info">
+        <ul>
+          <li>Backs up: <code>/mnt/vault</code> (excluding <code>/mnt/vault/models</code>)</li>
+          <li>Destination: Cloudflare R2 — bucket: <code>vault</code></li>
+        </ul>
+      </div>
+
+      <div class="ops-block">
+        <div class="ops-label">Check snapshots</div>
+<pre><code>sudo bash -c 'source /etc/restic/r2-env &amp;&amp; restic snapshots'</code></pre>
+      </div>
+
+      <div class="ops-block">
+        <div class="ops-label">Run backup now</div>
+<pre><code>sudo bash -c 'source /etc/restic/r2-env &amp;&amp; restic backup /mnt/vault --exclude=/mnt/vault/models'</code></pre>
+      </div>
+
+      <div class="ops-block">
+        <div class="ops-label">Verify repository integrity</div>
+<pre><code>sudo bash -c 'source /etc/restic/r2-env &amp;&amp; restic check'</code></pre>
+      </div>
+
+      <div class="ops-block">
+        <div class="ops-label">Storage locations</div>
+<pre><code>Credentials: /etc/restic/r2-env  (root-owned, mode 600)
+Snapshots:   Cloudflare R2 — bucket: vault
+Local thumb: /mnt/backup  (460 GB, mounted via fstab)</code></pre>
+      </div>
+
+      <div class="ops-note">
+        Encryption password is in <code>/etc/restic/r2-env</code> as
+        <code>RESTIC_PASSWORD</code>. Keep a copy in your password manager —
+        if lost, backups are unrecoverable.
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <span class="ornament">❦</span>
+    Tend the lab with care.
+    <span class="ornament">❦</span>
+  </footer>
+</div>
+
+<div class="toast-rail" id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+  // ============================================================
+  // Hearth Autonomous Session panel (C4).
+  // Pairs with /api/beings, /api/models, /api/session/start,
+  // /api/session/stop, /api/session/status, /api/session-logs
+  // on the Hearth backend (port 8094). Relative URLs assume
+  // this file is served by the Hearth backend itself; set
+  // HEARTH_API to an absolute base URL to host it elsewhere.
+  // ============================================================
+  const HEARTH_API         = '';
+  const REFRESH_RUNNING_MS = 5_000;
+  const REFRESH_IDLE_MS    = 30_000;
+
+  let beings        = [];
+  let modelOptions  = { api_models: [], local_models: [] };
+  let currentBeing  = null;
+  let lastStatus    = null;
+  let pollTimer     = null;
+  let pollInterval  = null;
+
+  const $  = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => root.querySelectorAll(sel);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls)          e.className   = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const fmtTime = d => d.toTimeString().slice(0, 8);
+  // Sessions/Hall LOW: humanize raw byte counts and phase tokens for display.
+  const fmtBytes = n => {
+    n = Number(n);
+    if (!Number.isFinite(n) || n < 0) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  };
+  const PHASE_LABELS = {
+    idle: 'Idle', running: 'Running', handoff: 'Handoff',
+    stop_requested: 'Stop requested', ended: 'Ended', starting: 'Starting',
+  };
+  const phaseLabel = p => PHASE_LABELS[p] || (p ? String(p).replace(/_/g, ' ') : '—');
+
+  function toast(msg, kind = '') {
+    const t = el('div', 'toast ' + kind);
+    t.textContent = msg;
+    $('#toasts').appendChild(t);
+    setTimeout(() => t.remove(), 5500);
+  }
+
+  async function api(path, opts = {}) {
+    const r = await fetch(HEARTH_API + path, opts);
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    return r.json();
+  }
+
+  // ─── Beings ─────────────────────────────────────────────────
+  async function loadBeings() {
+    const sel = $('#being-select');
+    try {
+      beings = await api('/api/beings');
+    } catch (e) {
+      sel.innerHTML = '';
+      const opt = document.createElement('option');
+      opt.textContent = `error: ${e.message}`;
+      sel.appendChild(opt);
+      sel.disabled = true;
+      return;
+    }
+    const active = beings.filter(b => !b.archived);
+    sel.innerHTML = '';
+    if (active.length === 0) {
+      const opt = document.createElement('option');
+      opt.textContent = 'no active beings configured';
+      sel.appendChild(opt);
+      sel.disabled = true;
+      currentBeing = null;
+      return;
+    }
+    for (const b of active) {
+      const opt = document.createElement('option');
+      opt.value = b.name;
+      opt.textContent = b.name;
+      sel.appendChild(opt);
+    }
+    sel.disabled = false;
+    currentBeing = active[0].name;
+    sel.value = currentBeing;
+    refreshOpsBeing();
+  }
+
+  // ─── Models ─────────────────────────────────────────────────
+  async function loadModels() {
+    try {
+      modelOptions = await api('/api/models');
+    } catch (e) {
+      modelOptions = { api_models: [], local_models: [] };
+      toast(`models load failed: ${e.message}`, 'error');
+    }
+  }
+
+  function buildModelSelect() {
+    const sel = document.createElement('select');
+    const groups = [
+      { label: 'API models',   items: modelOptions.api_models   || [] },
+      { label: 'Local models', items: modelOptions.local_models || [] },
+    ];
+    let total = 0;
+    for (const g of groups) {
+      if (!g.items.length) continue;
+      const og = document.createElement('optgroup');
+      og.label = g.label;
+      for (const m of g.items) {
+        const opt = document.createElement('option');
+        opt.value = m.value;
+        opt.textContent = m.label;
+        og.appendChild(opt);
+        total++;
+      }
+      sel.appendChild(og);
+    }
+    if (total === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'no models configured';
+      sel.appendChild(opt);
+      sel.disabled = true;
+    }
+    return sel;
+  }
+
+  function modelLabelFor(value) {
+    const all = [...(modelOptions.api_models || []),
+                 ...(modelOptions.local_models || [])];
+    const match = all.find(m => m.value === value);
+    return match ? match.label : value;
+  }
+
+  // ─── Schedule builder ───────────────────────────────────────
+  function addScheduleRow(model = null, turns = 1, label = '', role = '', instructions = '') {
+    const grid = $('#schedule-grid');
+    const row = el('div', 'schedule-row');
+
+    const modelSel = buildModelSelect();
+    modelSel.dataset.field = 'model';
+    if (model) {
+      const exists = Array.from(modelSel.options).some(o => o.value === model);
+      if (exists) modelSel.value = model;
+    }
+    row.appendChild(modelSel);
+
+    const turnsInput = document.createElement('input');
+    turnsInput.type = 'number';
+    turnsInput.min = '1';
+    turnsInput.step = '1';
+    turnsInput.value = String(turns);
+    turnsInput.dataset.field = 'turns';
+    row.appendChild(turnsInput);
+
+    const removeBtn = el('button', 'svc-btn', '× Remove');
+    removeBtn.onclick = () => {
+      if (grid.children.length > 1) {
+        row.remove();
+        scheduleDirty = true;   // UI-25: a structural edit
+        updateScheduleSummary();
+      } else {
+        toast('at least one segment is required', 'error');
+      }
+    };
+    row.appendChild(removeBtn);
+
+    // Optional per-segment fields. Label and role are cosmetic
+    // (status display + logs only); instructions are appended by the
+    // runner to the first message of the segment.
+    const meta = el('div', 'seg-meta');
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.dataset.field = 'label';
+    labelInput.placeholder = 'label (status/logs)';
+    labelInput.value = label;
+    meta.appendChild(labelInput);
+
+    const roleInput = document.createElement('input');
+    roleInput.type = 'text';
+    roleInput.dataset.field = 'role';
+    roleInput.placeholder = 'role — status/logs only, not behavioral';
+    roleInput.value = role;
+    meta.appendChild(roleInput);
+    row.appendChild(meta);
+
+    const instrWrap = el('div', 'seg-instr');
+    instrWrap.appendChild(
+      el('div', 'seg-hint',
+         'segment opening instruction (appended to the first message of this segment)'));
+    const instrInput = document.createElement('textarea');
+    instrInput.dataset.field = 'instructions';
+    instrInput.rows = 2;
+    instrInput.placeholder = 'optional';
+    instrInput.value = instructions;
+    instrWrap.appendChild(instrInput);
+    row.appendChild(instrWrap);
+
+    modelSel.addEventListener('change', updateScheduleSummary);
+    turnsInput.addEventListener('input', updateScheduleSummary);
+
+    grid.appendChild(row);
+    updateScheduleSummary();
+  }
+
+  // UI-25: track whether the Steward has hand-edited the schedule, so loading a
+  // recipe (which replaces it) can confirm first — the initial default row is
+  // NOT dirty; user edits, adds, and removes are.
+  let scheduleDirty = false;
+
+  // GPT-NEW-021: the single source of truth for "is this schedule row runnable" —
+  // a real model AND a positive integer turn count. getSchedule() DROPS rows that
+  // fail this (they never reach the runner); startSession() BLOCKS on any that
+  // fail, so a present-but-invalid segment (e.g. a recipe's unavailable-model
+  // placeholder, value='') is never silently omitted from a multi-segment run.
+  function scheduleRowValid(r) {
+    const model = r.querySelector('[data-field="model"]').value;
+    // R2-015: Number() on the RAW string — parseInt silently truncated a
+    // typed "1.5" to 1 (defeating the Number.isInteger guard, which then saw
+    // an int). A fractional/garbled turn count is rejected, never floored.
+    const turns = Number(r.querySelector('[data-field="turns"]').value);
+    return !!model && Number.isInteger(turns) && turns >= 1;
+  }
+
+  function invalidSegmentCount() {
+    let n = 0;
+    for (const r of $$('.schedule-row')) { if (!scheduleRowValid(r)) n++; }
+    return n;
+  }
+
+  function getSchedule() {
+    const out = [];
+    for (const r of $$('.schedule-row')) {
+      if (!scheduleRowValid(r)) continue;
+      const model = r.querySelector('[data-field="model"]').value;
+      const turns = Number(r.querySelector('[data-field="turns"]').value);
+      const seg = { model, turns };
+      // Optional fields: send only when the user filled them in.
+      const label        = r.querySelector('[data-field="label"]').value.trim();
+      const role         = r.querySelector('[data-field="role"]').value.trim();
+      const instructions = r.querySelector('[data-field="instructions"]').value.trim();
+      if (label)        seg.label        = label;
+      if (role)         seg.role         = role;
+      if (instructions) seg.instructions = instructions;
+      out.push(seg);
+    }
+    return out;
+  }
+
+  function updateScheduleSummary() {
+    const schedule = getSchedule();
+    const total = schedule.reduce((s, x) => s + x.turns, 0);
+    $('#schedule-total').textContent = `Total turns: ${total}`;
+    if (schedule.length === 0) {
+      $('#schedule-preview').textContent = '—';
+      return;
+    }
+    const parts = schedule.map(seg =>
+      `${modelLabelFor(seg.model)} (${seg.turns})`
+    );
+    $('#schedule-preview').textContent = parts.join('  →  ');
+  }
+
+  // ─── Recipes ────────────────────────────────────────────────
+  function slugify(name) {
+    let s = (name || '')
+      .toLowerCase()
+      .replace(/\s+/g, '-')          // spaces → hyphens
+      .replace(/[^a-z0-9-]/g, '')    // strip anything else
+      .replace(/-+/g, '-')           // collapse repeats
+      .replace(/^-+|-+$/g, '')       // trim leading/trailing
+      .slice(0, 64);                 // cap length
+    return s.replace(/-+$/g, '');    // re-trim if truncation left a hyphen
+  }
+
+  async function loadRecipeList() {
+    const sel = $('#recipe-select');
+    let slugs;
+    try {
+      slugs = await api('/api/recipes');
+    } catch (e) {
+      toast('recipe list failed: ' + e.message, 'error');
+      return;
+    }
+    const prev = sel.value;
+    sel.innerHTML = '';
+    const def = document.createElement('option');
+    def.value = '';
+    def.textContent = '— select recipe —';
+    sel.appendChild(def);
+    for (const slug of slugs) {
+      const opt = document.createElement('option');
+      opt.value = slug;
+      opt.textContent = slug;
+      sel.appendChild(opt);
+    }
+    if (prev && slugs.includes(prev)) sel.value = prev;  // keep selection
+  }
+
+  async function loadRecipe() {
+    const slug = $('#recipe-select').value;
+    if (!slug) return;
+    // UI-25: loading a recipe replaces the current schedule — confirm first if
+    // the Steward has hand-edited it (its destructive siblings all confirm).
+    if (scheduleDirty &&
+        !confirm('Load this recipe? It will replace the schedule you built.')) return;
+    let recipe;
+    try {
+      recipe = await api('/api/recipes/' + encodeURIComponent(slug));
+    } catch (e) {
+      toast('Load failed: ' + e.message, 'error');
+      return;
+    }
+    // Rebuild the schedule from the recipe.
+    $('#schedule-grid').innerHTML = '';
+    // Opening prompt field exists in this UI — populate it.
+    if (typeof recipe.opening_prompt === 'string') {
+      $('#opening-prompt').value = recipe.opening_prompt;
+    }
+    const blocks = Array.isArray(recipe.blocks) ? recipe.blocks : [];
+    for (const block of blocks) {
+      if (block.type !== 'segment') continue;
+      addScheduleRow(block.model, block.turns,
+                     block.label || '', block.role || '', block.instructions || '');
+      // Surface (not silently swallow) a model the current host can't offer.
+      const row = $('#schedule-grid').lastElementChild;
+      const modelSel = row.querySelector('[data-field="model"]');
+      const known = Array.from(modelSel.options).some(o => o.value === block.model);
+      if (block.model && !known) {
+        // UI-23: don't leave the select on the default first model — that would
+        // silently run this segment on a SUBSTITUTED model if the Steward misses
+        // the warning. Insert a selected disabled placeholder (value='') so
+        // getSchedule() drops this row and Start blocks until it is re-selected.
+        const ph = el('option', null, `⚠ ${block.model} — not available, re-select`);
+        ph.value = ''; ph.disabled = true;
+        modelSel.insertBefore(ph, modelSel.firstChild);
+        modelSel.value = '';
+        row.appendChild(el('span', 'warn-text',
+          `⚠ model "${block.model}" not found — please re-select`));
+      }
+    }
+    // Preserve the builder invariant of at least one row.
+    if (!$('#schedule-grid').children.length) addScheduleRow();
+    $('#recipe-name').value = recipe.name || '';
+    updateScheduleSummary();
+    scheduleDirty = false;   // UI-25: the loaded recipe is the new clean baseline
+    toast('Recipe loaded: ' + (recipe.name || slug));
+  }
+
+  async function postRecipe(slug, recipe, overwrite) {
+    try {
+      const r = await fetch(HEARTH_API + '/api/recipes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, recipe, overwrite }),
+      });
+      if (r.status === 409 && !overwrite) {
+        if (confirm(`Recipe "${slug}" already exists. Overwrite?`)) {
+          return postRecipe(slug, recipe, true);
+        }
+        return;  // user declined
+      }
+      if (!r.ok) {
+        let detail = `${r.status} ${r.statusText}`;
+        try { detail = (await r.json()).detail || detail; } catch (_) {}
+        toast('Save failed: ' + detail, 'error');
+        return;
+      }
+      toast('Saved: ' + slug);
+      await loadRecipeList();
+    } catch (e) {
+      toast('Save failed: ' + e.message, 'error');
+    }
+  }
+
+  async function saveRecipe() {
+    const name = $('#recipe-name').value;
+    const slug = slugify(name);
+    if (!slug) { toast('recipe name required', 'error'); return; }
+    const recipe = {
+      schema: 'hearth.session_recipe',
+      version: 1,
+      name: name.trim(),
+      description: '',
+      created_at: new Date().toISOString(),
+      created_by: 'steward',
+      opening_prompt: $('#opening-prompt') ? $('#opening-prompt').value : '',
+      blocks: getSchedule().map(s => ({
+        type: 'segment',
+        model: s.model,
+        turns: s.turns,
+        label: s.label || '',
+        role: s.role || '',
+        instructions: s.instructions || '',
+      })),
+    };
+    await postRecipe(slug, recipe, false);
+  }
+
+  async function deleteRecipe() {
+    const slug = $('#recipe-select').value;
+    if (!slug) return;
+    if (!confirm(`Delete recipe "${slug}"?`)) return;
+    try {
+      const r = await fetch(HEARTH_API + '/api/recipes/' + encodeURIComponent(slug),
+                            { method: 'DELETE' });
+      if (!r.ok) {
+        let detail = `${r.status} ${r.statusText}`;
+        try { detail = (await r.json()).detail || detail; } catch (_) {}
+        toast('Delete failed: ' + detail, 'error');
+        return;
+      }
+      toast('Deleted: ' + slug);
+      $('#recipe-name').value = '';
+      await loadRecipeList();
+    } catch (e) {
+      toast('Delete failed: ' + e.message, 'error');
+    }
+  }
+
+  // ─── Start / Stop ───────────────────────────────────────────
+  function showActionError(msg) {
+    const e = $('#action-error');
+    e.textContent = msg;
+    e.hidden = false;
+  }
+  function clearActionError() {
+    const e = $('#action-error');
+    e.textContent = '';
+    e.hidden = true;
+  }
+
+  async function startSession() {
+    if (!currentBeing) {
+      showActionError('select a being first');
+      return;
+    }
+    const schedule = getSchedule();
+    // GPT-NEW-021: block Start on ANY present-but-invalid segment (an unavailable
+    // model or a bad turn count). getSchedule() DROPS such rows, so without this a
+    // multi-segment recipe would run silently MISSING the invalid segment — the
+    // Steward would never know a part of their recipe didn't run.
+    const invalid = invalidSegmentCount();
+    if (invalid > 0) {
+      showActionError(invalid === 1
+        ? 'one segment has an unavailable model or invalid turn count — re-select it before starting (nothing runs silently)'
+        : `${invalid} segments have an unavailable model or invalid turn count — fix them before starting (nothing runs silently)`);
+      return;
+    }
+    if (schedule.length === 0) {
+      showActionError('add at least one segment with a model and turn count');
+      return;
+    }
+    const prompt = $('#opening-prompt').value.trim();
+    if (!prompt) {
+      showActionError('opening prompt is required');
+      return;
+    }
+    const audio = $('#audio-toggle').checked;
+
+    clearActionError();
+    $('#btn-start').disabled = true;
+    // Field names match server.py SessionStartRequest exactly:
+    // being, schedule, opening_prompt, audio.
+    try {
+      const r = await fetch(HEARTH_API + '/api/session/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          being: currentBeing,
+          schedule,
+          opening_prompt: prompt,
+          audio,
+        }),
+      });
+      if (r.status === 409) {
+        const data = await r.json().catch(() => ({}));
+        showActionError(data.message || (typeof data.detail === 'string' && data.detail) || 'The session could not be started just now. Try again in a moment.');
+        $('#btn-start').disabled = false;
+        return;
+      }
+      // A 403 is the Hearth REFUSING the start with its own plain sentence
+      // (autonomous sessions are off for this being — and where the switch is —
+      // or the being is archived). Show that sentence as it is, not wrapped in
+      // a status code and JSON braces.
+      if (r.status === 403) {
+        const data = await r.json().catch(() => ({}));
+        showActionError((typeof data.detail === 'string' && data.detail)
+          ? data.detail : 'start refused (403)');
+        $('#btn-start').disabled = false;
+        return;
+      }
+      if (!r.ok) {
+        const text = await r.text();
+        showActionError(`start failed: ${r.status} ${text.slice(0, 240)}`);
+        $('#btn-start').disabled = false;
+        return;
+      }
+      const data = await r.json();
+      toast(`session started (${data.session_id})`, 'ok');
+      // The server opens session_run_<id>.log before launching the
+      // runner, so it already exists by the time this response returns —
+      // refresh the log dropdown so it appears without a manual click.
+      loadLogs();
+      // On success, leave btn-start disabled. refreshStatus() →
+      // renderStatus() will reconcile the button state from the
+      // observed running flag.
+      setTimeout(refreshStatus, 600);
+    } catch (e) {
+      showActionError(`start error: ${e.message}`);
+      $('#btn-start').disabled = false;
+    }
+  }
+
+  async function stopSession() {
+    if (!currentBeing) return;
+    clearActionError();
+    $('#btn-stop').disabled = true;
+    try {
+      const r = await fetch(HEARTH_API + '/api/session/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          being: currentBeing,
+          requested_by: 'steward',
+          reason: 'Manual stop from UI',
+        }),
+      });
+      if (!r.ok) {
+        const text = await r.text();
+        showActionError(`stop failed: ${r.status} ${text.slice(0, 240)}`);
+        $('#btn-stop').disabled = false;
+        return;
+      }
+      toast('stop signal sent', 'ok');
+      // Same pattern as start: leave btn-stop disabled; renderStatus()
+      // will re-enable it if the runner is still alive.
+      setTimeout(refreshStatus, 600);
+    } catch (e) {
+      showActionError(`stop error: ${e.message}`);
+      $('#btn-stop').disabled = false;
+    }
+  }
+
+  // ─── Status ─────────────────────────────────────────────────
+  async function refreshStatus() {
+    if (!currentBeing) {
+      renderStatus({ being: null, running: false, current_phase: 'idle' });
+      $('#ts').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+      return;
+    }
+    const being = currentBeing;   // UI-22: capture; drop if the selection changed
+    try {
+      lastStatus = await api(
+        `/api/session/status/${encodeURIComponent(being)}`,
+      );
+      if (being !== currentBeing) return;   // out-of-order arrival — don't cross-render
+      renderStatus(lastStatus);
+      $('#ts').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    } catch (e) {
+      if (being !== currentBeing) return;
+      $('#status-line').textContent = `status error: ${e.message}`;
+    }
+  }
+
+  function renderStatus(s) {
+    // UI-22: a payload that arrived for a being no longer selected must not
+    // render under the current selection. (The idle call passes being:null.)
+    if (s && s.being && s.being !== currentBeing) return;
+    const bar = $('#status-bar');
+    const dot = $('#status-dot');
+    const line = $('#status-line');
+    const detail = $('#status-detail');
+    const banner = $('#stop-banner');
+    const phase = s.current_phase || 'idle';
+
+    // Unclean-exit detection: a session was started (started_at set) but
+    // has no ended_at and the runner is no longer running. The status
+    // endpoint synthesizes this as phase 'idle' ("No active session"),
+    // which hides the failure — so we surface a warning instead. Gated on
+    // a short grace window after started_at to avoid a false positive
+    // during the normal startup gap before the runner writes its first
+    // session_control update. stop_requested cases are excluded (those
+    // have their own banner).
+    const UNCLEAN_GRACE_MS = 8000;
+    const startedMs = s.started_at ? Date.parse(s.started_at) : NaN;
+    const uncleanExit =
+      !!s.started_at && !s.ended_at && s.running === false &&
+      !s.stop_requested && Number.isFinite(startedMs) &&
+      (Date.now() - startedMs) > UNCLEAN_GRACE_MS;
+
+    bar.className = 'status-bar';
+    dot.className = 'dot';
+    $('#status-meta').textContent = phaseLabel(phase);   // LOW: friendly phase words
+
+    switch (phase) {
+      case 'running':
+        bar.classList.add('running');
+        dot.classList.add('healthy');
+        line.textContent = `Turn ${s.current_turn ?? '?'} of `
+          + `${s.turn_budget ?? '?'} · ${s.current_model || '?'}`;
+        break;
+      case 'handoff':
+        bar.classList.add('handoff');
+        dot.classList.add('amber');
+        line.textContent = 'Handoff note — finalizing';
+        break;
+      case 'stop_requested':
+        bar.classList.add('stop');
+        dot.classList.add('amber');
+        line.textContent = `Stop requested · turn ${s.current_turn ?? '?'}`
+          + ` of ${s.turn_budget ?? '?'}`;
+        break;
+      case 'ended': {
+        bar.classList.add('ended');
+        dot.classList.add('unknown');
+        const turns = s.current_turn ?? s.turn_budget ?? '?';
+        const endedLabels = {
+          resident: 'stopped by the resident',
+          steward: 'stopped by the Steward',
+          turn_budget: 'finished its turns',
+          lease_busy: 'could not take its turn',
+          error: 'stopped on an error',
+          local_model_held: 'ended early',
+        };
+        let endedKey = s.ended_by;
+        // An old record wrote ended_by resident even when the Steward
+        // had already asked to stop. Read that only when the request is
+        // stamped before the end, and never when the being is named steward.
+        const stopWho = typeof s.stop_requested_by === 'string'
+          ? s.stop_requested_by.trim().toLowerCase() : '';
+        const ownName = typeof s.being === 'string'
+          ? s.being.trim().toLowerCase() : '';
+        const stopAt = Date.parse(s.stop_requested_at);
+        const endAt = Date.parse(s.ended_at);
+        if (endedKey === 'resident' && stopWho === 'steward' && ownName !== 'steward'
+            && Number.isFinite(stopAt) && Number.isFinite(endAt) && stopAt < endAt) {
+          endedKey = 'steward';
+        }
+        const endedBy = (endedKey && endedLabels[endedKey])
+          ? ` (${endedLabels[endedKey]})` : '';
+        line.textContent = `Session ended · ${turns} turns${endedBy}`;
+        break;
+      }
+      case 'idle':
+      default:
+        bar.classList.add('idle');
+        dot.classList.add('unknown');
+        line.textContent = 'No active session';
+        break;
+    }
+
+    // Unclean-exit override: applied after the switch so it wins over the
+    // misleading 'idle' rendering (and any stale 'handoff' left by a runner
+    // that died mid-finalize). Reuses the amber 'stop' bar / 'amber' dot
+    // styling; no new CSS.
+    if (uncleanExit) {
+      bar.className = 'status-bar stop';
+      dot.className = 'dot amber';
+      line.textContent = 'Session ended without completing — check the run log.';
+    }
+
+    // Detail line: role / label / segment
+    const bits = [];
+    if (s.current_role)  bits.push(`role: ${s.current_role}`);
+    if (s.current_label) bits.push(`label: ${s.current_label}`);
+    if (s.current_segment_index != null) {
+      bits.push(`segment ${s.current_segment_index + 1}`);
+    }
+    detail.textContent = bits.join('  ·  ');
+
+    // Stop banner — renders independently of current_phase whenever
+    // stop_requested is true, with all the stop metadata alongside.
+    if (s.stop_requested) {
+      banner.textContent =
+        `Stop requested at ${s.stop_requested_at || '?'} `
+        + `by ${s.stop_requested_by || '?'}`
+        + (s.stop_reason ? ` — ${s.stop_reason}` : '');
+      banner.hidden = false;
+    } else if (phase === 'ended' && typeof s.end_note === 'string' && s.end_note) {
+      // This Session stopped early, before the segment it did not reach.
+      // The gate sentence says why. Derived from this status payload only:
+      // the last segment that ran, plus one, or segment 1 if none did.
+      const seg = (typeof s.current_segment_index === 'number')
+        ? (s.current_segment_index + 2) : 1;
+      banner.textContent = 'This Session ended early, before segment ' + seg
+        + '. ' + s.end_note
+        + (/try again/i.test(s.end_note) ? ''
+           : ' It can be started again once the other one is stopped.');
+      banner.hidden = false;
+    } else {
+      banner.textContent = '';
+      banner.hidden = true;
+    }
+
+    // Button states
+    const running = !!s.running;
+    const isActive = ['running', 'handoff', 'stop_requested'].includes(phase);
+    $('#btn-start').disabled = running || isActive || !currentBeing;
+    $('#btn-stop').disabled  = !running || !currentBeing;
+
+    // Adjust poll interval
+    schedulePoll(running ? REFRESH_RUNNING_MS : REFRESH_IDLE_MS);
+  }
+
+  function schedulePoll(interval) {
+    if (pollInterval === interval && pollTimer) return;
+    if (pollTimer) clearInterval(pollTimer);
+    pollInterval = interval;
+    pollTimer = setInterval(() => { refreshStatus(); refreshHands(); }, interval);   // UI-26: poll Hands too
+  }
+
+  // ─── Hands (read-only status pointer) ─────────────────────────
+  // Hands is a being capability, MANAGED in the Well-Being Center — not from
+  // Sessions. This panel only mirrors the Steward-facing state label (exactly
+  // one of: Hands unavailable / Hands ready / Hands active) so the operator can
+  // see it in context. No launch, no task, no controls here.
+  async function refreshHands() {
+    if (!currentBeing) {
+      $('#hands-state-meta').textContent = '—';
+      return;
+    }
+    const being = currentBeing;   // UI-22/26: capture; drop if selection changed
+    let status = null;
+    try {
+      status = await api(`/api/hands/status/${encodeURIComponent(being)}`);
+    } catch (e) {
+      if (being !== currentBeing) return;
+      // UI-26: a fetch error is NOT "no being selected" (—) — say so distinctly.
+      $('#hands-state-meta').textContent = 'status unavailable';
+      return;
+    }
+    if (being !== currentBeing) return;
+    $('#hands-state-meta').textContent =
+      (status && status.hands_state) || 'Hands unavailable';
+  }
+
+  // ─── Session logs ───────────────────────────────────────────
+  async function loadLogs() {
+    const sel = $('#log-select');
+    const prevLog = sel.value;   // UI-25: preserve the selected log across refresh
+    sel.innerHTML = '';
+    sel.disabled = true;
+    $('#log-body').textContent = 'Select a log to view its content.';
+    if (!currentBeing) {
+      const opt = document.createElement('option');
+      opt.textContent = '—';
+      sel.appendChild(opt);
+      $('#logs-meta').textContent = '—';
+      return;
+    }
+    const being = currentBeing;   // UI-22: capture; drop if the selection changed
+    try {
+      const logs = await api(
+        `/api/session-logs/${encodeURIComponent(being)}`,
+      );
+      if (being !== currentBeing) return;   // stale — another being is selected now
+      $('#logs-meta').textContent = `${logs.length} log(s)`;
+      if (logs.length === 0) {
+        const opt = document.createElement('option');
+        opt.textContent = 'no logs';
+        sel.appendChild(opt);
+        return;
+      }
+      sel.disabled = false;
+      const blank = document.createElement('option');
+      blank.value = '';
+      blank.textContent = 'select a log…';
+      sel.appendChild(blank);
+      for (const log of logs) {
+        const opt = document.createElement('option');
+        opt.value = log.filename;
+        opt.textContent = `${log.filename}  (${fmtBytes(log.size_bytes)})`;   // LOW: KB/MB not raw bytes
+        sel.appendChild(opt);
+      }
+      // UI-25: restore the prior selection so a manual refresh doesn't drop the
+      // log you were tailing (mirrors the recipe-select's own preservation).
+      if (prevLog && Array.from(sel.options).some(o => o.value === prevLog)) {
+        sel.value = prevLog;
+        loadLogContent(prevLog);
+      }
+    } catch (e) {
+      $('#logs-meta').textContent = 'error';
+      toast(`logs load failed: ${e.message}`, 'error');
+    }
+  }
+
+  async function loadLogContent(filename) {
+    if (!filename || !currentBeing) {
+      $('#log-body').textContent = 'Select a log to view its content.';
+      return;
+    }
+    const being = currentBeing;   // UI-22: capture; drop if the selection changed
+    try {
+      const url = HEARTH_API
+        + `/api/session-logs/${encodeURIComponent(being)}`
+        + `/${encodeURIComponent(filename)}`;
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+      const text = await r.text();
+      if (being !== currentBeing || $('#log-select').value !== filename) return;   // stale
+      // UI-24: the server tails long runner logs — show an honest note when it did.
+      let note = '';
+      if (r.headers.get('X-Log-Truncated') === '1') {
+        const total = Number(r.headers.get('X-Log-Total-Bytes'));
+        const shown = Number(r.headers.get('X-Log-Shown-Bytes'));
+        if (Number.isFinite(total) && Number.isFinite(shown)) {
+          note = `— showing the last ${fmtBytes(shown)} of ${fmtBytes(total)} `
+               + `(log tailed for the viewer; the full file is on disk) —\n\n`;
+        }
+      }
+      // textContent only — NEVER innerHTML for session log content.
+      $('#log-body').textContent = note + text;
+    } catch (e) {
+      if (being !== currentBeing) return;
+      $('#log-body').textContent = `error: ${e.message}`;
+    }
+  }
+
+  // Update .ops-being placeholders so the snippets in the disclosure
+  // panels show the selected being. textContent escapes angle brackets,
+  // so the fallback literal "<name>" renders safely.
+  function refreshOpsBeing() {
+    const name = currentBeing || '<name>';
+    document.querySelectorAll('.ops-being').forEach(el => {
+      el.textContent = name;
+    });
+  }
+
+  // ─── Backups status (read-only) ─────────────────────────────
+  // Maps GET /api/ops/backups/status. Presentation only — never triggers a
+  // backup, never reads creds. Honest about what's unknowable unprivileged.
+  function fmtBackupTs(iso) {
+    if (!iso) return 'never';
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? '—' : d.toLocaleString();
+  }
+  const yesNo = b => (b ? 'yes' : 'no');
+
+  function backupRow(k, v) {
+    const row = el('div', 'backup-row');
+    row.appendChild(el('span', 'k', k));
+    row.appendChild(el('span', 'v', v));
+    return row;
+  }
+
+  function renderBackupStatus(data) {
+    const host = $('#backup-status');
+    host.textContent = '';
+    const local  = (data && data.local)  || {};
+    const restic = (data && data.restic) || {};
+
+    // Local Vault backup.
+    const localSub = el('div', 'backup-sub');
+    localSub.appendChild(el('div', 'backup-sub-label', 'Local Vault backup'));
+    localSub.appendChild(backupRow('Armed', yesNo(local.configured)));
+    localSub.appendChild(backupRow('Last run', fmtBackupTs(local.last_run)));
+    localSub.appendChild(backupRow('Next run', fmtBackupTs(local.next_run)));
+    localSub.appendChild(backupRow('Last successful daily',
+      fmtBackupTs(local.last_successful_daily)));
+    localSub.appendChild(backupRow('Last successful full',
+      fmtBackupTs(local.last_successful_full)));
+    localSub.appendChild(backupRow('Destination', local.destination || '—'));
+    if (local.last_exit_ok === false) {
+      localSub.appendChild(el('div', 'backup-warn',
+        'The last local backup run did not finish cleanly — check the backup log.'));
+    }
+    host.appendChild(localSub);
+
+    // Offsite backup (Restic → Cloudflare R2). last_scheduled_run is the timer's
+    // last fire, NOT a verified offsite snapshot — we cannot list snapshots here.
+    const rSub = el('div', 'backup-sub');
+    rSub.appendChild(el('div', 'backup-sub-label',
+      'Offsite backup (Restic → Cloudflare R2)'));
+    rSub.appendChild(backupRow('Configured', yesNo(restic.configured)));
+    rSub.appendChild(backupRow('Last scheduled run',
+      fmtBackupTs(restic.last_scheduled_run)));
+    rSub.appendChild(backupRow('Next run', fmtBackupTs(restic.next_run)));
+    rSub.appendChild(backupRow('Destination', restic.destination || '—'));
+    if (restic.last_exit_ok === false) {
+      rSub.appendChild(el('div', 'backup-warn',
+        'The last offsite backup run did not finish cleanly.'));
+    }
+    if (restic.note) rSub.appendChild(el('div', 'ops-note', restic.note));
+    rSub.appendChild(el('div', 'ops-note',
+      'Manual run, snapshot listing, and integrity verify need steward '
+      + 'privilege and aren’t available here yet.'));
+    host.appendChild(rSub);
+
+    // Letta DB dump (Layer-B letta-pg-dump). Additive HR-004 block — tolerant of
+    // an absent block (an older server that doesn't report it) via "not reported".
+    const db = (data && data.letta_db) || null;
+    const dbSub = el('div', 'backup-sub');
+    dbSub.appendChild(el('div', 'backup-sub-label', 'Letta DB dump (Layer-B)'));
+    if (!db) {
+      dbSub.appendChild(el('div', 'ops-note', 'Not reported by this server.'));
+    } else {
+      dbSub.appendChild(backupRow('Armed', yesNo(db.configured)));
+      dbSub.appendChild(backupRow('Last run', fmtBackupTs(db.last_run)));
+      dbSub.appendChild(backupRow('Next run', fmtBackupTs(db.next_run)));
+      dbSub.appendChild(backupRow('Newest dump', fmtBackupTs(db.newest_dump_at)));
+      dbSub.appendChild(backupRow('Dumps kept',
+        (typeof db.dump_count === 'number') ? String(db.dump_count) : '—'));
+      dbSub.appendChild(backupRow('Newest dump size',
+        (db.newest_dump_bytes == null) ? '—' : fmtBytes(db.newest_dump_bytes)));
+      if (db.last_exit_ok === false) {
+        dbSub.appendChild(el('div', 'backup-warn',
+          'The last Letta DB dump did not finish cleanly.'));
+      }
+    }
+    host.appendChild(dbSub);
+  }
+
+  async function loadBackupStatus() {
+    const host = $('#backup-status');
+    host.textContent = '';
+    host.appendChild(el('div', 'backup-loading', 'Loading backup status…'));
+    try {
+      const data = await api('/api/ops/backups/status');
+      renderBackupStatus(data);
+    } catch (e) {
+      host.textContent = '';
+      host.appendChild(el('div', 'backup-error',
+        'Couldn’t load backup status — the server may be restarting.'));
+    }
+  }
+
+  // ─── Local-backup actions (run + poll) ──────────────────────
+  // POSTs /api/ops/backups/local/run (daily|full), then polls
+  // /api/ops/backups/local/run-status until running:false. One interval handle
+  // only; tolerates transient poll failures. The real run happens server-side
+  // as core — this UI only triggers and reflects it.
+  let backupPollTimer = null;
+  let backupPollFails = 0;
+
+  function setBackupButtonsDisabled(disabled) {
+    const a = $('#btn-run-daily'), b = $('#btn-run-full');
+    if (a) a.disabled = disabled;
+    if (b) b.disabled = disabled;
+  }
+  function setRunStatusLine(text, muted) {
+    const host = $('#backup-run-status');
+    host.textContent = text || '';
+    host.classList.toggle('muted', !!muted);
+  }
+  function renderRunSummary(lines) {
+    const host = $('#backup-run-summary');
+    host.textContent = '';
+    if (!Array.isArray(lines) || !lines.length) return;
+    host.appendChild(el('div', 'backup-sub-label', 'Recent run summary'));
+    for (const ln of lines) host.appendChild(el('div', 'backup-summary-line', ln));
+  }
+  function stopBackupPolling() {
+    if (backupPollTimer) { clearInterval(backupPollTimer); backupPollTimer = null; }
+  }
+  function renderFinalRunResult(last) {
+    if (last && last.exit_ok === true) {
+      setRunStatusLine('Backup completed ' + fmtBackupTs(last.finished_at) + '.');
+    } else if (last && last.exit_ok === false) {
+      setRunStatusLine('Backup did not finish cleanly — check the backup log.');
+    } else {
+      setRunStatusLine('Ready.', true);
+    }
+  }
+
+  async function pollRunStatusOnce() {
+    let data;
+    try {
+      const r = await fetch(HEARTH_API + '/api/ops/backups/local/run-status');
+      if (!r.ok) throw new Error(String(r.status));
+      data = await r.json();
+      backupPollFails = 0;
+    } catch (e) {
+      backupPollFails++;
+      if (backupPollFails >= 3) {
+        stopBackupPolling();
+        setBackupButtonsDisabled(false);
+        setRunStatusLine('Lost contact with the server — check status manually.', true);
+      }
+      return;  // transient: keep the interval, try again next tick
+    }
+    renderRunSummary(data.log_summary);
+    if (data.running) {
+      setBackupButtonsDisabled(true);
+      setRunStatusLine('Backup running…');
+    } else {
+      stopBackupPolling();
+      setBackupButtonsDisabled(false);
+      renderFinalRunResult(data.last_result);
+      loadBackupStatus();  // refresh last-run / last-successful at top of card
+    }
+  }
+  function startBackupPolling() {
+    stopBackupPolling();
+    backupPollFails = 0;
+    backupPollTimer = setInterval(pollRunStatusOnce, 2000);
+  }
+
+  async function runLocalBackup(mode) {
+    setBackupButtonsDisabled(true);
+    setRunStatusLine('Backup running…');
+    let r;
+    try {
+      r = await fetch(HEARTH_API + '/api/ops/backups/local/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+      });
+    } catch (e) {
+      setBackupButtonsDisabled(false);
+      setRunStatusLine('Couldn’t reach the server to start the backup.', true);
+      return;
+    }
+    if (r.status === 202) {
+      startBackupPolling();
+    } else if (r.status === 409) {
+      setRunStatusLine('A backup is already running.');
+      startBackupPolling();
+    } else {  // 400 / 500 / anything else
+      setBackupButtonsDisabled(false);
+      let msg = 'Couldn’t start the backup.';
+      try { const b = await r.json(); if (b && b.error) msg = 'Couldn’t start the backup: ' + b.error; }
+      catch (e) { /* keep generic message */ }
+      setRunStatusLine(msg, true);
+    }
+  }
+
+  function fullBackupConfirm() {
+    const host = $('#backup-confirm-host');
+    host.textContent = '';
+    host.appendChild(el('span', 'backup-confirm-note',
+      'Confirm full backup — this can take a while.'));
+    const yes = el('button', 'svc-btn', 'Confirm');
+    const no  = el('button', 'svc-btn', 'Cancel');
+    yes.onclick = () => { host.textContent = ''; runLocalBackup('full'); };
+    no.onclick  = () => { host.textContent = ''; };
+    host.appendChild(yes);
+    host.appendChild(no);
+  }
+
+  async function initBackupActions() {
+    try {
+      const r = await fetch(HEARTH_API + '/api/ops/backups/local/run-status');
+      if (!r.ok) return;
+      const data = await r.json();
+      renderRunSummary(data.log_summary);
+      if (data.running) {
+        setBackupButtonsDisabled(true);
+        setRunStatusLine('Backup running…');
+        startBackupPolling();
+      } else {
+        renderFinalRunResult(data.last_result);
+      }
+    } catch (e) { /* calm: leave actions idle */ }
+  }
+
+  // ─── Wire it up ─────────────────────────────────────────────
+  $('#being-select').addEventListener('change', async () => {
+    currentBeing = $('#being-select').value || null;
+    clearActionError();
+    refreshOpsBeing();
+    await loadLogs();
+    await refreshStatus();
+    await refreshHands();
+  });
+  $('#btn-add-segment').onclick = () => { addScheduleRow(); scheduleDirty = true; };   // UI-25
+  // UI-25: any field edit in the schedule grid marks it hand-built (dirty).
+  $('#schedule-grid').addEventListener('input',  () => { scheduleDirty = true; });
+  $('#schedule-grid').addEventListener('change', () => { scheduleDirty = true; });
+  $('#btn-start').onclick = startSession;
+  $('#btn-stop').onclick  = stopSession;
+  $('#btn-refresh-logs').onclick = loadLogs;
+  $('#log-select').addEventListener('change', () =>
+    loadLogContent($('#log-select').value));
+  $('#btn-recipe-save').onclick   = saveRecipe;
+  $('#btn-recipe-load').onclick   = loadRecipe;
+  $('#btn-recipe-delete').onclick = deleteRecipe;
+  $('#btn-refresh-backups').onclick = loadBackupStatus;
+  $('#btn-run-daily').onclick = () => runLocalBackup('daily');
+  $('#btn-run-full').onclick  = fullBackupConfirm;
+
+  // ─── Init ───────────────────────────────────────────────────
+  (async () => {
+    await Promise.all([loadBeings(), loadModels()]);
+    await loadRecipeList();
+    addScheduleRow();  // start with one segment
+    await loadLogs();
+    await refreshStatus();
+    await refreshHands();
+    loadBackupStatus();   // read-only backup health card (fire-and-forget)
+    initBackupActions();  // reflect any in-flight run + last result/summary
+  })();
+</script>
+</body>
+</html>

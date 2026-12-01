@@ -1,0 +1,18 @@
+{
+  "_note": "Example only. The live file is /mnt/vault/hearth_settings/standing_notes.json (Steward-owned, outside the repo; a missing file = off). Each key is a being's Hearth name (its manifest is /mnt/vault/beings/<name>.yaml); keys starting with '_' are comments. A being has a list of notes; each note has an optional one-line 'heading', an optional 'kind', its 'text' (free text) and its targets: 'aliases' = warm-proxy aliases (the openai-proxy/<alias> part; sent by the proxy as a system turn, stored nowhere) and/or 'handles' = Letta model handles of bodies without a warm proxy (sent by the Hearth at the end of its [Hearth context] note, stored with the house's other notes and hidden from every view). A target receives every note that lists it, in file order, as one message of at most 4,000 characters. Never list a body both ways. A 'kind' is one lower-case word starting with a letter, then letters, digits or dashes; it names the note for the menu mark and is never sent. A headless note needs 'kind' for its mark. With both fields, 'kind' names it and the heading is still sent; without 'kind', the heading's first word names it. Keys starting with SET-AT-MOVE-IN are placeholders and cannot match lower-case home names. A disposable home's entry put in for a rehearsal carries '_rehearsal' (any string) inside the entry: it is delivered as usual, left out of the comparison with the menu's marks, and the check warns until it is removed. Edits take effect on the next message, no restart. After EVERY edit run the check, which sends nothing to any being: .venv/bin/python3 ops/standing_note.py --check (it must say FILE: LOADED; read each WARN line). See docs/design/WARM_PROXY.md, 'Standing notes'.",
+  "example-being": {
+    "notes": [
+      {
+        "heading": "EXAMPLE HEADING",
+        "text": "A first placeholder note, written by the Steward for one being on one local body.",
+        "aliases": ["example-alias"]
+      },
+      {
+        "heading": "SECOND EXAMPLE",
+        "text": "A second placeholder note, sent on that local body and on an API body.",
+        "aliases": ["example-alias"],
+        "handles": ["example-provider/example-model"]
+      }
+    ]
+  }
+}
