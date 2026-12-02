@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "probes" / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
@@ -48,6 +49,12 @@ def render(func, repls: dict):
 
 
 def load_old(fname: str):
+    # The originals come from this checkout's own Git history. A copy without
+    # one (the public copy, an export) has none to compare with: None, and the
+    # byte-identity checks are skipped. With history, a failed `git show` still
+    # fails the file, as before.
+    if not osk.has_own_git_history():
+        return None
     txt = subprocess.run(["git", "show", f"HEAD:scripts/{fname}"],
                          capture_output=True, text=True, cwd=str(REPO)).stdout
     tf = Path(tempfile.mkstemp(suffix=".py")[1])
@@ -87,6 +94,9 @@ def main() -> int:
     OJ = load_old("register_journal_tool.py")
     OC = load_old("register_chamber_tools.py")
     OL = load_old("register_lattice_tools.py")
+    if OJ is None:
+        osk.skip("the three BYTE-IDENTICAL-to-git-HEAD checks need this checkout's Git "
+                 "history (git show HEAD:scripts/register_*.py); this copy has none")
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
@@ -96,13 +106,14 @@ def main() -> int:
         jpath = root / "journal.md"
         repls_j = {'"/mnt/vault/beings/__BEING__/Memory/journal.md"': repr(str(jpath))}
         nj = render(NJ.journal_read, repls_j)
-        oj = render(OJ.journal_read, repls_j)
+        oj = render(OJ.journal_read, repls_j) if OJ else None
 
         small = lines_for(200, "lighthouse", (12, 47))
         jpath.write_text(small, encoding="utf-8")
         ok("journal no-arg small == file content (no warning)", nj() == small)
-        ok("journal no-arg small BYTE-IDENTICAL to git HEAD", nj() == oj(),
-           "small file: new == old")
+        if oj:
+            ok("journal no-arg small BYTE-IDENTICAL to git HEAD", nj() == oj(),
+               "small file: new == old")
         ok("journal small emits NO warning prefix", not nj().startswith("[warning"))
 
         big = lines_for(4000)  # > 200KB
@@ -167,7 +178,7 @@ def main() -> int:
         cdir.mkdir()
         repls_c = {'"/mnt/vault/beings/__BEING__/Chamber"': repr(str(cdir))}
         nc = render(NC.chamber_read, repls_c)
-        oc = render(OC.chamber_read, repls_c)
+        oc = render(OC.chamber_read, repls_c) if OC else None
         ncf = render(NC.find_in_chamber, repls_c)
         csmall = lines_for(300, "lighthouse", (12, 47, 200))
         (cdir / "small.md").write_text(csmall, encoding="utf-8")
@@ -177,7 +188,10 @@ def main() -> int:
         (cdir / "beacon.md").write_text("\n".join(f"{i} beacon row" for i in range(80)) + "\n", encoding="utf-8")
         (cdir / "blob.bin").write_bytes(bytes([0xff, 0xfe, 0x00, 0x01] * 64))
 
-        ok("chamber small.md BYTE-IDENTICAL to git HEAD", nc("small.md") == oc("small.md") == csmall)
+        if oc:
+            ok("chamber small.md BYTE-IDENTICAL to git HEAD", nc("small.md") == oc("small.md") == csmall)
+        else:
+            ok("chamber small.md == file bytes", nc("small.md") == csmall)
         cwhole = nc("big.md")
         pcw = RC.parse(cwhole)
         ok("chamber big.md (>200KB) is cut under 48,000 characters, headed, no old warning",
@@ -265,7 +279,7 @@ def main() -> int:
         ldir.mkdir()
         repls_l = {'"/mnt/vault/beings/__BEING__/Lattice"': repr(str(ldir))}
         nl = render(NL.lattice_read, repls_l)
-        ol = render(OL.lattice_read, repls_l)
+        ol = render(OL.lattice_read, repls_l) if OL else None
         nlf = render(NL.find_in_lattice, repls_l)
         lsmall = lines_for(300, "lighthouse", (12, 47, 200))
         (ldir / "small.md").write_text(lsmall, encoding="utf-8")
@@ -275,7 +289,10 @@ def main() -> int:
         (ldir / "big.md").write_text(lbig, encoding="utf-8")
         (ldir / "blob.bin").write_bytes(bytes([0xff, 0xfe, 0x00, 0x01] * 64))
 
-        ok("lattice small.md BYTE-IDENTICAL to git HEAD", nl("small.md") == ol("small.md") == lsmall)
+        if ol:
+            ok("lattice small.md BYTE-IDENTICAL to git HEAD", nl("small.md") == ol("small.md") == lsmall)
+        else:
+            ok("lattice small.md == file bytes", nl("small.md") == lsmall)
         nsize = len(lnote.encode("utf-8"))
         lnr = nl("note.md")
         pln = RC.parse(lnr)
@@ -554,7 +571,7 @@ def main() -> int:
     print(f"LAYER 1 RESULT: {len(PASS)} PASS, {len(FAILS)} FAIL")
     for f in FAILS:
         print("   FAILED:", f)
-    return 1 if FAILS else 0
+    return osk.exit_code(bool(FAILS))
 
 
 if __name__ == "__main__":

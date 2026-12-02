@@ -46,6 +46,7 @@ Runner: .venv/bin/python3 probes/probe_warm_proxy_units.py
 """
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import http.client
 import http.server
@@ -65,6 +66,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "probes" / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -437,7 +439,27 @@ def case_agent_id_anchor():
         {"role": "system", "content": "alpha"}, {"role": "system", "content": terminal}]}) == warm_proxy.ANON_KEY)
 
 
+def _below_save_floor() -> str | None:
+    """The proxy skips every slot save when its state volume has less free than
+    its floor (Config.min_free_gb). The cases run their state folder under the
+    temp folder with that default floor; below it no save can land and most
+    cases cannot pass. Same rule as WarmProxy's own check."""
+    floor_gb = next(f.default for f in dataclasses.fields(warm_proxy.Config)
+                    if f.name == "min_free_gb")
+    fs = os.statvfs(tempfile.gettempdir())
+    free = fs.f_bavail * fs.f_frsize
+    if free < floor_gb * (1 << 30):
+        return (f"the temp folder {tempfile.gettempdir()} has {free / (1 << 30):.1f} GiB free; "
+                f"the warm proxy saves no slot below its {floor_gb:g} GiB floor, which most "
+                f"cases here need")
+    return None
+
+
 def main() -> int:
+    short = _below_save_floor()
+    if short:
+        osk.skip(short)
+        return osk.exit_code(False)
     run_case("0. agent identity from the last metadata section", case_agent_id_anchor)
     tmp = Path(tempfile.mkdtemp(prefix="warm-proxy-units-"))
     state_dir = tmp / "state"
@@ -1082,7 +1104,7 @@ def main() -> int:
     print(f"\n{len(_results) - len(fails)} passed, {len(fails)} failed")
     for name, _, detail in fails:
         print(f"  FAIL {name}" + (f" — {detail}" if detail else ""))
-    return 1 if fails else 0
+    return osk.exit_code(bool(fails))
 
 
 if __name__ == "__main__":

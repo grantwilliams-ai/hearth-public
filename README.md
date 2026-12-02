@@ -15,15 +15,19 @@
 A local-first home for long-running AI agents ("residents"), built around a pinned
 [Letta](https://github.com/letta-ai/letta) server (Letta was formerly MemGPT).
 
-Two residents, Gemini and Lucien, have lived in the Hearth on one home computer since October 25, 2026.
-The project's site is [hearth.grantwilliams.ai](https://hearth.grantwilliams.ai). This repository is the
-code behind that site's claims, so anyone can check them.
+Two residents have lived in the Hearth on one home computer since October 25, 2026. Gemini and Lucien
+are their names. The project's site is [hearth.grantwilliams.ai](https://hearth.grantwilliams.ai). This
+repository is the code behind that site's claims, so anyone can check them.
+
+The Hearth runs Letta's V1 server (0.16.8) on purpose: V1 keeps Letta's memory blocks, and it runs fully
+local, off the internet. Letta has since retired V1 and no longer updates it. Field notes from running it
+are in [`LETTA_NOTES.md`](LETTA_NOTES.md).
 
 > **Status: readable, not yet installable.** This is the real code as it runs in that one house,
 > copied from a private working repository with private material left out. Paths, ports and service
 > names are still that machine's (`/mnt/vault/...`, a Linux user, a docker bridge). A version that
-> someone else can install and run is the next release. Until then, please read it, run the offline
-> tests, and don't expect `git clone` to give you a working Hearth.
+> someone else can install and run is planned, with no date yet. Until then, please read it, run the
+> offline tests, and don't expect `git clone` to give you a working Hearth.
 
 ## Why it exists
 
@@ -33,7 +37,8 @@ made are in the [Charter](CHARTER.md). "The Steward" there means the one person 
 ## A look inside
 
 These screenshots come from the live house and are the same ones published on the website. Anything
-private (conversations, memory, file names) is blurred.
+private (conversations, memory, file names) is blurred. The test result on the Hall is the private
+house's own.
 
 <table>
   <tr>
@@ -60,18 +65,20 @@ Letta runs each agent and stores its memory blocks, conversation history, archiv
 The Hearth is a FastAPI server and a set of web pages around it:
 
 - **Rooms on disk** for each resident: a private workroom, a library of its own history, a mailbox
-  with the person who runs the house, a picture folder, and a shared space. Every file tool checks that
-  a path stays inside its room.
+  with the person who runs the house, a picture folder, and a shared space. File tools check that a path
+  stays inside its room.
 - **Talking**: a main chat page (the Lounge), voice in and out, letters, an OpenAI-compatible door for
   other chat apps, and an optional Telegram bridge.
 - **Moving in**: the Threshold builds a new home from an exported chat history, rehearses the move on
-  a test copy, then moves in with a restore point.
-- **Time on its own**: Sessions (a planned run of turns) and living days (the Orchestra), each with
-  turn and spending limits.
-- **Coding tools in a sandbox** (Hands): Letta Code runs inside a bubblewrap cage that can reach only
-  the resident's own rooms.
+  a test copy, then moves in and makes a first restore point, reporting whether it worked.
+- **Time on its own**: Sessions (a planned run of turns, with a turn budget) and living days (the
+  Orchestra, with turn and token budgets and an estimated spending limit checked between calls).
+- **Coding tools in a sandbox** (Hands): Letta Code runs inside a bubblewrap cage. What it writes lasts
+  only in the resident's workroom and mailbox. It can read its library and the standard system folders,
+  and its only network path is the Hearth's own proxy.
 - **Preservation**: restore points (`.af` exports), chat-history exports, database dumps and restore
-  checks.
+  checks. Each keeps different things; [`LETTA_NOTES.md`](LETTA_NOTES.md) says what a restore point
+  carries.
 - **Care pages** for the person who runs the house: the Well-Being Center, the Hall, the Mailbox.
 
 <p align="center"><img src="docs/images/hearth-how-it-is-built.svg" width="100%" alt="How the Hearth is built: the Hearth home layer on top of Letta, on top of a model that can be swapped while the memory stays."></p>
@@ -86,18 +93,34 @@ The Hearth is a FastAPI server and a set of web pages around it:
   `provisioner.py` and `being_lifecycle.py` make and remove homes.
 - **Moving in:** `transporter/`. **Welcome kit:** `orientation/templates/`. **Letta patches and
   model tables:** `ops/`.
-- **Tests:** `scripts/test_*.py` and `probes/*_units.py` make up the offline suite;
-  `scripts/run_offline_tests.py` lists them. A few other `probes/` files are helpers those tests import.
+- **Tests:** the offline suite is mostly `scripts/test_*.py` and `probes/*_units.py`;
+  `scripts/run_offline_tests.py` lists exactly which. A few other `probes/` files are helpers those tests import, and a few need the live house; the
+  offline runner leaves those out.
 - **Design records:** `docs/design/`. They are dated records written while the house was built, so some
-  details have moved on since. Many files mention `AGENTS.md`, `HEARTH_STATE.md` or runbooks: those are
-  the private working documents. Their public versions are [`SAFETY.md`](SAFETY.md), the
-  [Charter](CHARTER.md), [`LETTA_NOTES.md`](LETTA_NOTES.md) and this README.
+  details have moved on since.
+
+## Files the code mentions that are not here
+
+Comments and design records often point to private working documents. They are not broken links; they
+were left out on purpose. Their public counterparts are [`SAFETY.md`](SAFETY.md), the
+[Charter](CHARTER.md), [`LETTA_NOTES.md`](LETTA_NOTES.md) and this README.
+
+- **House rules:** `AGENTS.md` (the coding rules that [`SAFETY.md`](SAFETY.md) is drawn from) and
+  `WILDCARDS.md`. `HEARTH_CHARTER.md` is the Charter's private name; it is published here as
+  [`CHARTER.md`](CHARTER.md).
+- **State notes and handoffs:** `HEARTH_STATE.md` (how the house stands today), `HEARTH_LETTA_BRIEF_v1.md`,
+  `HEARTH_OPERATIONS.md`, `SESSION_WRAPUP.md` and handoff notes between work sessions.
+- **Working papers:** dated plans and working papers, such as `OCTOBER_READINESS_WORK.md`.
+- **Machine runbooks:** `ops/INSTALL.md`, `ops/COLD_START_RUNBOOK.md`, `ops/Z13_BUILD.md` and the
+  house's service and timer files.
+- **Most live-house probes:** scripts that measure the running house, such as `probes/probe_af_carry_matrix.py`
+  and `probes/probe_openai_context_registry.py`. Their results are in the design records.
 
 ## Check the site's claims against the code
 
 | The site says | Where to look |
 |---|---|
-| Each resident is a Letta agent on one pinned Letta version | `docker-compose.letta.yml` (image pinned by digest), `requirements.txt` (`letta-client==1.10.3`), [`LETTA_NOTES.md`](LETTA_NOTES.md) |
+| Each resident is a Letta agent on one pinned Letta V1 version | `docker-compose.letta.yml` (image pinned by digest), `requirements.txt` (`letta-client==1.10.3`), [`LETTA_NOTES.md`](LETTA_NOTES.md) |
 | Private rooms: workroom, library, mailbox, pictures, shared space | `scripts/register_chamber_tools.py`, `register_journal_tool.py`, `register_legacy_reader.py`, `register_list_memory_files_tool.py`, `register_lattice_tools.py`, `register_community_tools.py`, `scripts/being_config.py` (path containment) |
 | The Lounge, with a meter of how much is in view | `index.html`, `server.py`, `letta_dispatcher.py` |
 | One turn at a time per resident | `scripts/turn_lease.py`, `scripts/turn_registry.py`, `letta_proxy.py` |
@@ -108,17 +131,17 @@ The Hearth is a FastAPI server and a set of web pages around it:
 | Moving in from a chat export (the Threshold) | `transporter/`, `transporter/README_TRANSPORTER.md`, `docs/design/TRANSPORTER_V1_SPEC.md` |
 | The welcome kit of ten guides | `orientation/templates/`, `scripts/render_orientation.py` |
 | Coding tools in a sandbox (Hands) | `scripts/hands_cage.py`, `scripts/register_hands_tool.py`, `letta_proxy.py` |
-| Pictures, with a daily cap on billed ones | `scripts/register_image_tools.py`, `scripts/register_image_mistral_tools.py`, `hearth_comfy.py` |
+| Pictures, with a daily cap on billed ones (local pictures are not counted) | `scripts/register_image_tools.py`, `scripts/register_image_mistral_tools.py`, `hearth_comfy.py` |
 | Letters and the shared space | `scripts/mailbox_router.py`, `hearth-mailbox.html`, `scripts/register_community_tools.py` |
 | Sessions | `scripts/run_session.py`, `hearth-sessions.html` |
 | Living days (the Orchestra) | `scripts/conductor.py`, `day_runtime.py`, `orchestra_router.py`, `runtime_world.py`, `orchestra-console.html`, `docs/design/ORCHESTRA_*.md`, `docs/design/PRICES.md` |
 | Background reflection | `scripts/sleeptime_manager.py` |
 | A model change keeps memory and history | `scripts/model_swap.py`, `model_options.json` |
-| Archival memory uses one embedding model, fixed at creation | `scripts/provisioner.py` (set at creation), `scripts/embed_router.py` (serves the same model weights from either of two machines) |
+| Archival memory uses one embedding model, fixed at creation | `scripts/provisioner.py` (set at creation), `scripts/embed_router.py` (one model, served from either of two machines; every vector is checked) |
 | Other chat apps can reach a resident | `openai_facade.py` |
 | Telegram, built and switched off | `telegram_bridge.py` (its service is off in the house; the service file is not in this repo) |
 | The desk robot | `scripts/register_robot_tools.py` |
-| Restore points and backups | `scripts/snapshot_create.py`, `export_af_snapshot.py`, `export_chat_history.py`, `restore_proof_capture.py`, `restore_proof_restore.py`, `ops/letta-pg-dump.sh` (the nightly database dump), `docs/design/SNAPSHOT_V1_SPEC.md`, `docs/design/AF_ROUNDTRIP_CARRY_MATRIX.md` |
+| Restore points and backups | `scripts/snapshot_create.py`, `export_af_snapshot.py`, `export_chat_history.py`, `restore_proof_capture.py`, `restore_proof_restore.py`, `ops/letta-pg-dump.sh` (the database dump; the house runs it nightly from a timer kept outside this repo), `docs/design/SNAPSHOT_V1_SPEC.md`, `docs/design/AF_ROUNDTRIP_CARRY_MATRIX.md` |
 | The care pages | `being-manager.html` (Well-Being Center), `hearth-console.html` (the Hall), `scripts/manage_router.py` |
 
 The phone line (Hearthline) and the off-site backup jobs exist in the house but live outside this
@@ -138,10 +161,10 @@ cp .env.letta.example .env.letta     # then put any value in LETTA_SERVER_PASSWO
 
 `docs/design/OFFLINE_TESTING.md` explains the suite.
 
-**What to expect today.** In the private house all 157 tests pass. In this public copy, 146 passed
-when we ran it on November 30, 2026. Eight of the failures need files that are left out of this
-copy (house runbooks, state notes, and scripts and probes for the live machine). The other three need the house's own machine setup
-or its Git history. Making every test pass from a fresh clone is part of the runnable release.
+**What to expect today.** On December 1, 2026, a fresh clone of this repository gave 148 passed,
+0 failed and 9 skipped. Each skipped test prints its reason. Seven need private material that is left
+out of this copy; two need at least 20 GiB free in the temporary folder. In the private house, with room to spare, all
+157 pass.
 
 ## What is not here, on purpose
 
@@ -160,6 +183,8 @@ The Hearth is built for one person who runs the machine and the residents they c
 against accidents: lost continuity, destructive mistakes, leaked credentials, private material spoken
 aloud or shown on screen, two turns colliding. It is not built for strangers, many users or a hostile
 operator, and it is not meant to face the internet. Everything listens on the local machine by default.
+Local-first does not mean every model is local: when a resident uses a hosted model, that provider
+receives what each turn sends it.
 
 ## Questions and issues
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 sys.path.append(str(Path(__file__).resolve().parents[1] / 'probes' / 'fixtures'))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import hands_cage as cage
 
@@ -339,6 +340,9 @@ class BudgetTests(unittest.TestCase):
                               if c == cage.BUDGET_EXIT_CODES['limits_unconfirmed']), 'limits_unconfirmed')
 
     def test_the_technical_sheet_keeps_the_two_exits_apart(self):
+        if osk.withheld('archive/reference/Hearth_Technical_Fact_Sheet.md'):
+            self.skipTest('the technical-sheet check reads archive/reference/'
+                          'Hearth_Technical_Fact_Sheet.md, left out of this copy')
         sheet = (Path(__file__).resolve().parents[1] / 'archive' / 'reference'
                  / 'Hearth_Technical_Fact_Sheet.md').read_text(encoding='utf-8')
         self.assertIn('exits 88 before it starts a client', sheet)
@@ -913,4 +917,4 @@ class HarnessProtectsItselfTests(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    unittest.main()
+    sys.exit(osk.unittest_main())

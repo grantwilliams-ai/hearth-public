@@ -50,6 +50,7 @@ from unittest import mock
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "probes" / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -497,12 +498,19 @@ def _preserve_limit_sentence() -> None:
               ).read_text(encoding="utf-8")
     gloss = (root / "orientation/templates/09_glossary_and_moving_in.md"
              ).read_text(encoding="utf-8")
-    fact = (root / "docs/HEARTH_RESIDENT_FACT_SHEET.md").read_text(encoding="utf-8")
     _record("P3 the press surfaces say what a restore point and a chat export leave out",
             limit in page and page.count("PRESERVE_LIMIT") >= 4
             and "your **complete** conversation" not in orient
             and "your main conversation" in orient
             and "not your other conversation threads" in orient)
+    if osk.withheld("docs/HEARTH_RESIDENT_FACT_SHEET.md"):
+        osk.skip("the fact-sheet half of P3 reads docs/HEARTH_RESIDENT_FACT_SHEET.md, "
+                 "left out of this copy")
+        _record("P3 the glossary does not call the chat export the complete conversation",
+                "your full conversation" not in gloss
+                and "your main conversation, not your other conversation threads" in gloss)
+        return
+    fact = (root / "docs/HEARTH_RESIDENT_FACT_SHEET.md").read_text(encoding="utf-8")
     _record("P3 the fact sheet and the glossary do not call the chat export the complete conversation",
             "your **complete** conversation" not in fact
             and "your **main** conversation" in fact
@@ -529,8 +537,9 @@ def main() -> int:
     total = len(_results)
     print()
     if passed == total:
-        print(f"ALL {total} CHECKS PASSED")
-        return 0
+        print(f"ALL {total} CHECKS PASSED"
+              + (f" ({len(osk.skipped())} part(s) SKIPPED, above)" if osk.skipped() else ""))
+        return osk.exit_code(False)
     print(f"{passed}/{total} passed — {total - passed} FAILED")
     return 1
 

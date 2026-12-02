@@ -38,11 +38,13 @@ Usage:
         [--home-file REL=TEXT]... [--chamber-file REL=TEXT]...
         [--conversation-status N] [--tool-step [--tool-room Lattice|Memory]]
 
-SKIPS cleanly (exit 0, a loud line) where bubblewrap, the node runtime or the
-Letta Code install is not on the machine — a remote collaborator has none of
-the three. A skip passes the offline suite, so on the vault box, where the run
-is expected, confirm it ran: `--require` turns a skip into a failure, and the
-suite's log for this file must end "ALL n CHECKS PASSED", not "SKIPPED".
+SKIPS cleanly (exit 77, a loud line and a `SKIP:` line) where bubblewrap, the
+node runtime or the Letta Code install is not on the machine — a remote
+collaborator has none of the three — or where the temp folder is below the
+cage's own storage floor. The offline suite reports the file as SKIP with that
+reason (not a failure), so on the vault box, where the run is expected, confirm
+it ran: `--require` turns a skip into a failure, and the suite's log for this
+file must end "ALL n CHECKS PASSED", not "SKIPPED".
 
 Checks:
   H01 the sandbox is private: only loopback; every live port and outside
@@ -130,6 +132,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "probes" / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -839,6 +842,20 @@ def missing_prerequisite() -> str | None:
         return ("bubblewrap cannot create a private namespace with the cage's "
                 "own inside it on this machine"
                 + (f" ({said[-1][:160]})" if said else ""))
+    # The cage refuses to run when the folder its rooms sit in (here, under the
+    # temp folder) has less free storage than its own floor: every scenario
+    # would end "free storage was too low" (exit 85) and prove nothing. Same
+    # rule, read from the cage itself.
+    if str(REPO / "scripts") not in sys.path:
+        sys.path.insert(0, str(REPO / "scripts"))
+    cage = _load_module("hands_cage_floor", REPO / "scripts" / "hands_cage.py")
+    short = cage._disk_floor([Path(tempfile.gettempdir())])
+    if short:
+        fs = os.statvfs(tempfile.gettempdir())
+        return (f"the temp folder {tempfile.gettempdir()} is below the Hands cage's storage "
+                f"floor ({short}: {fs.f_bavail * fs.f_frsize / 1024**3:.1f} GiB and "
+                f"{fs.f_favail} inodes free; the cage needs {cage.FREE_BYTES / 1024**3:.0f} GiB "
+                f"and {cage.FREE_INODES} inodes)")
     return None
 
 
@@ -1020,7 +1037,10 @@ def run_checks(cage_file: str | None = None, door_file: str | None = None,
               "install\nunder /mnt/vault/work/letta-code-eval. NOTHING WAS "
               "CHECKED on this machine.")
         print("!" * 72)
-        return 1 if require else 0
+        if require:
+            return 1
+        osk.skip(why)
+        return osk.exit_code(False)
     if cage_file or door_file:
         print(f"  (against cage={cage_file or 'this repo'} "
               f"door={door_file or 'this repo'})")

@@ -205,6 +205,21 @@ registry moves with every added test, so read them from the wrapper's own
 `SAFE_OFFLINE_TESTS` in `scripts/run_offline_tests.py` is the authoritative
 registry.
 
+**SKIP.** A file that needs something this copy or machine does not have skips
+only the checks that need it, prints `SKIP: <what it needed>` for each, runs the
+rest, and exits **77** when nothing else failed
+(`probes/fixtures/offline_skip.py`). The wrapper reports it as `SKIP` with those
+lines as the reason, lists every skipped file above the `Summary:` line, and
+adds `SKIP=` to it. A skip is not a failure: FAIL=0 is still green, and the
+marker records the count as an additive `skip` field next to `pass` and `fail`.
+What can be skipped: files the public copy leaves out (runbooks, state notes,
+the live probes), Git history, and a machine condition a harness names (no
+bubblewrap or Letta Code; less free storage under the temp folder than the
+Hands cage or the warm proxy insists on). A missing file counts only when this
+checkout's Git does not track it, so in the private house a deleted runbook is
+still a failure. In the house expect SKIP=0; a SKIP there names what the machine
+lacks.
+
 *As of 2026-10-11:* `main` at `12334df` (the repair wave of that day) registers 144 files; last recorded
 verdict PASS=144 FAIL=0 BLOCKED=0 UNSAFE=4 (07:15). The six files that wave added:
 `probe_life_log_containment_units.py`, `probe_tool_file_handback_units.py`,

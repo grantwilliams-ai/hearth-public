@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -115,6 +116,9 @@ CLEAN_FOR_TTS = (
 
 
 def clean_for_tts_sentence():
+    if osk.withheld("AGENTS.md"):
+        osk.skip("the clean_for_tts sentence check reads AGENTS.md, left out of this copy")
+        return
     text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
     check(
         "AGENTS.md describes clean_for_tts without banning a pronunciation step",
@@ -156,7 +160,7 @@ def main():
     clean_for_tts_sentence()
     identity_promise()
     print(f"PASS {PASS} / FAIL {FAIL}")
-    return 0 if FAIL == 0 else 1
+    return osk.exit_code(FAIL != 0)
 
 
 if __name__ == "__main__":

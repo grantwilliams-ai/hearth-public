@@ -23,6 +23,7 @@ from unittest import mock
 
 sys.path.append(str(Path(__file__).resolve().parent / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — private defaults and live-house fence first
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 ROOT = Path(__file__).resolve().parents[1]
 for path in (ROOT, ROOT / "scripts", ROOT / "probes"):
@@ -37,6 +38,12 @@ from fastapi.responses import JSONResponse  # noqa: E402
 UNSAFE = {"create", "import_file", "compact", "insert", "reset", "create_async", "add_base_tools", "stream"}
 RESOURCES = {"agents", "blocks", "tools", "conversations", "sources", "passages", "providers", "files", "archives"}
 LIVE_TEST_SCRIPTS = ("test_teardown_leak.py",)
+# The live probes that carry most of the inventory's historical call sites (the
+# public copy leaves the live probes out). Only when all of them are withheld is
+# the inventory floor below skipped; every call site present is still checked.
+INVENTORY_LIVE_PROBES = ("probes/probe_letta_api.py", "probes/probe_af_carry_matrix.py",
+                         "probes/probe_capabilities_0167.py")
+INVENTORY_FLOOR = 86
 # Offline tests that only drive a mock transport or a hand-made fake (no live
 # house); listed by file so a NEW unsafe create anywhere else fails
 # unscanned_creates.
@@ -216,7 +223,11 @@ def callsite_wire_tests():
                 check(f"{path.relative_to(ROOT)}:{node.lineno}: [{mode}] exactly ONE upstream write, then the caller gets the error",
                       len(upstream.writes) == 1 and isinstance(exc, expected) and uncertain,
                       f"upstream writes={len(upstream.writes)}; error={type(exc).__name__}")
-    check("inventory covers production plus historical live probes", count >= 86, str(count))
+    if count < INVENTORY_FLOOR and len(osk.withheld(*INVENTORY_LIVE_PROBES)) == len(INVENTORY_LIVE_PROBES):
+        osk.skip(f"the inventory floor ({INVENTORY_FLOOR} call sites) counts the house's live "
+                 f"probes, left out of this copy; the {count} call sites present were each checked")
+    else:
+        check("inventory covers production plus historical live probes", count >= INVENTORY_FLOOR, str(count))
     # The 500 half must discriminate: the SDK's default client re-sends it.
     control = LostAck("500")
     client = control.client()
@@ -1130,7 +1141,7 @@ def main():
     except ImportError as error:
         check("write outcome helper exists", False, str(error))
     print(f"PASS {sum(results)} / FAIL {len(results) - sum(results)}")
-    return 0 if all(results) else 1
+    return osk.exit_code(not all(results))
 
 
 if __name__ == "__main__":

@@ -1,3 +1,7 @@
+# This file records how Letta runs in one house (the Hearth's own machine).
+# Its folders, ports and settings are that machine's, so it will not work as is
+# on another computer. Read it as a record; please don't start it as is.
+#
 # Hearth — Letta server stack (H1)
 #
 # Local Letta + Postgres (with pgvector). Brings up the runtime that

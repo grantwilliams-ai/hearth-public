@@ -44,6 +44,14 @@ INSTANT_FAILURE_SECONDS = 0.1
 # is the only one that sees this case.
 CORE_TEST_DEPS = ("yaml", "httpx", "fastapi", "letta_client")
 
+# A file that needs something this copy does not have (a runbook left out of the
+# public copy, Git history, the free storage a harness insists on) skips just the
+# checks that need it, prints "SKIP: <what it needed>" for each, and exits with
+# this code when nothing else failed (probes/fixtures/offline_skip.py). It is
+# reported as SKIP with those lines as its reason, and it is not a failure.
+EXIT_SKIPPED = 77
+SKIP_PREFIX = "SKIP: "
+
 SAFE_OFFLINE_TESTS = [
     "probes/probe_hands_resource_budget_units.py",
     "probes/probe_hands_door_caps_units.py",
@@ -220,6 +228,7 @@ class Result:
     seconds: float
     returncode: int
     log_path: Path
+    reason: str = ""
 
 
 def parse_args() -> argparse.Namespace:
@@ -265,8 +274,17 @@ def run_one(test_path: str, python: Path, env: dict[str, str], log_dir: Path) ->
     )
     seconds = time.monotonic() - start
     log_path.write_text(proc.stdout, encoding="utf-8")
-    status = "PASS" if proc.returncode == 0 else "FAIL"
-    return Result(test_path, status, seconds, proc.returncode, log_path)
+    reason = ""
+    if proc.returncode == 0:
+        status = "PASS"
+    elif proc.returncode == EXIT_SKIPPED:
+        status = "SKIP"
+        said = [ln[len(SKIP_PREFIX):].strip() for ln in proc.stdout.splitlines()
+                if ln.startswith(SKIP_PREFIX)]
+        reason = "; ".join(dict.fromkeys(said)) or "(the file gave no SKIP: line)"
+    else:
+        status = "FAIL"
+    return Result(test_path, status, seconds, proc.returncode, log_path, reason)
 
 
 def _interpreter_report(python: Path) -> dict:
@@ -438,6 +456,9 @@ def _write_suite_marker(
             "at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
             "pass": passes,
             "fail": fails,
+            # Additive: files that skipped checks needing something this copy
+            # lacks. Not failures; readers that know only pass/fail ignore it.
+            "skip": sum(1 for r in results if r.status == "SKIP"),
             "python": interpreter.get("version"),
             "python_path": interpreter.get("requested"),
         }
@@ -520,6 +541,8 @@ def main() -> int:
             f"{result.status:4} {result.command} "
             f"({result.seconds:.2f}s, rc={result.returncode}, log={result.log_path})"
         )
+        if result.reason:
+            print(f"     skipped: {result.reason}")
 
     print("\nClassified unsafe/not run by this wrapper:")
     for command, reason in UNSAFE_TESTS.items():
@@ -527,7 +550,13 @@ def main() -> int:
 
     passes = sum(1 for result in results if result.status == "PASS")
     fails = sum(1 for result in results if result.status == "FAIL")
-    print(f"\nSummary: PASS={passes} FAIL={fails} BLOCKED=0 UNSAFE={len(UNSAFE_TESTS)}")
+    skips = [result for result in results if result.status == "SKIP"]
+    if skips:
+        print("\nSkipped (needs something this copy or machine does not have; not a failure):")
+        for result in skips:
+            print(f"SKIP {result.command}: {result.reason}")
+    print(f"\nSummary: PASS={passes} FAIL={fails} SKIP={len(skips)} BLOCKED=0 "
+          f"UNSAFE={len(UNSAFE_TESTS)}")
     written = _write_suite_marker(passes, fails, results, interpreter)
     # A refused marker (broken environment) is not a clean pass even if `fails` is
     # somehow low — surface it in the exit code so a caller/CI notices.

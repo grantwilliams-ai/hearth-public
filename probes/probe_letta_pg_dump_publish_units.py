@@ -79,6 +79,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "probes" / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -705,6 +706,11 @@ def main() -> int:
     # agree on the last usable dump. (Reverse filename order picked an empty
     # final, its "next newest" a .partial.dump, and it put skewed-clock names
     # first.)
+    held = osk.withheld(*(str(doc.relative_to(REPO)) for doc in SELECTOR_DOCS))
+    if held:
+        osk.skip(f"group L (L1-L9) runs the newest_dump selector quoted in "
+                 f"{' and '.join(held)}, left out of this copy")
+        return _result()
     per_doc = {doc.name: doc_selectors(doc) for doc in SELECTOR_DOCS}
     texts = [s for found in per_doc.values() for s in found]
     check("L1 the runbook and INSTALL.md each quote the newest_dump selector exactly once",
@@ -763,12 +769,15 @@ def main() -> int:
         pick = run_selector(selector, d, 1) if selector else "<no selector in the docs>"
         check("L9 with no completed dump the selector prints nothing",
               pick == "", f"picked {pick!r}")
+    return _result()
 
+
+def _result() -> int:
     passed = sum(1 for _, ok, _ in _results if ok)
     print("\n" + "=" * 60)
     print(f"RESULT: {passed}/{len(_results)} checks passed")
     print("=" * 60)
-    return 0 if passed == len(_results) else 1
+    return osk.exit_code(passed != len(_results))
 
 
 if __name__ == "__main__":

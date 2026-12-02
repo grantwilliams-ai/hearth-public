@@ -56,6 +56,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "probes" / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -225,6 +226,9 @@ def main() -> int:
     )
     for name in ("docs/design/OFFLINE_TESTING.md", "constraints.txt",
                  "ops/Z13_BUILD.md", "HEARTH_STATE.md"):
+        if osk.withheld(name):
+            osk.skip(f"B6 for {name}: the file is left out of this copy")
+            continue
         flat = re.sub(r"\s+", " ", read(name))
         ok(
             f"B6 {name} does not claim a uv venv silences HR-001",
@@ -247,6 +251,9 @@ def main() -> int:
     )
 
     print("D. the Z13 build doc describes the code as it behaves today")
+    if osk.withheld("ops/Z13_BUILD.md"):
+        osk.skip("part D (D1-D9) checks ops/Z13_BUILD.md, left out of this copy")
+        return _summary()
     z13 = read("ops/Z13_BUILD.md")
     wrapper = read("scripts/run_offline_tests.py")
     # The suite's env preflight (ACCEPTANCE-02) refuses BEFORE the first test
@@ -349,12 +356,15 @@ def main() -> int:
         "lines, and library/ from its first pulls",
     )
 
+    return _summary()
+
+
+def _summary() -> int:
     print(f"\nSummary: {len(PASS)} pass, {len(FAILS)} fail")
     if FAILS:
         for f in FAILS:
             print(f"  FAILED: {f}")
-        return 1
-    return 0
+    return osk.exit_code(bool(FAILS))
 
 
 if __name__ == "__main__":

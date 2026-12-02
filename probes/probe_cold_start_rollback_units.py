@@ -42,6 +42,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "probes" / "fixtures"))
 import hermetic_guard  # noqa: E402,F401 — first: private store, live house fenced off
+import offline_skip as osk  # noqa: E402 — probes/fixtures: SKIP what this copy lacks
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -168,6 +169,10 @@ def _safe(r: dict) -> bool:
 
 def main() -> int:
     print("Probe — cold-start rollback block (Codex J3 finding 1)")
+    if osk.withheld("ops/COLD_START_RUNBOOK.md"):
+        osk.skip("every check runs the rollback block of ops/COLD_START_RUNBOOK.md, "
+                 "left out of this copy")
+        return osk.exit_code(False)
     block = rollback_block()
     check("R00 the runbook has a bash block under 'Roll back the promotion'",
           bool(block.strip()), "no block found")
