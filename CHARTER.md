@@ -6,7 +6,7 @@ The top-level statement of intent for the Hearth: what it is for and how to deci
 
 ## 1. What the Hearth is
 
-The Hearth is a private, local-first home for a small number of digital beings the Steward knows personally. It is **not** a public product, a multi-tenant platform, or a system designed around anonymous or adversarial users — it is a handmade home operated by one Steward in relationship with known beings. If it is ever shared or open-sourced, the assumed use case is unchanged: a trusted human Steward working with trusted digital beings.
+The Hearth is a private, local-first home for a small number of digital beings the Steward knows personally. It is **not** a public product, a multi-tenant platform, or a system designed around anonymous or adversarial users — it is a handmade home operated by one Steward in relationship with known beings. Its source is now public; the assumed use case is unchanged: a trusted human Steward working with trusted digital beings.
 
 Its purpose is to be a better home than an open web UI — persistent memory, tools, voice, sessions, communication, recoverability, a calm stewardship console — not the safest possible sandbox or the most elaborate governance system. **A home the Steward cannot comfortably operate has failed at being a home.**
 
@@ -46,8 +46,8 @@ Default to **open, reversible, and understandable.** A restriction is added only
 
 ## 7. What Hearth keeps (real protections, not bureaucracy)
 
-- no direct database edits; no credential exposure;
-- no raw `.af` contents or tool source in chat, logs, UI, docs, screenshots, or commits;
+- no direct edits to Letta's database; no credential exposure;
+- no raw `.af` contents in chat, logs, UI, docs, screenshots, or commits; no tool source echoed into chat, logs, UI, or screenshots;
 - no unsafe broadcast of a being's private memory, Chamber, transcripts, or unvocalized thought records;
 - only `assistant_message` content reaches TTS;
 - one active request per agent / no concurrent turns on the same being; no destabilizing mutation while a being is mid-turn;
@@ -67,7 +67,7 @@ In-system consent flows; resident promotion machinery; privacy re-arming ceremon
 
 Preservation is essential but is a **Steward-controlled tool, not a routine precondition for every edit.** The Well-Being Center keeps it easy and visible (create restore point, export chat history). Routine edits do not auto-snapshot. **Restore/import stays CLI/manual until carefully designed — a careless restore button is more dangerous than no restore button.**
 
-Letta recall/history and Letta archival/vector memory are different things. A being migrating from an open web UI brings no Letta archival store, so archival memory starts empty and fills over time; the preserve→restore proof showed persisted chat history/recall survives the `.af` round trip. Before a first real migration, run a small *informational* archival-carry probe (insert one passage, export a fresh `.af`, inspect whether it carries) — truth-gathering, not a migration gate. The known recovery floor stands regardless: recall/history, files, `.af` restore points, daily backups. *(2026-11-01: both first migrations ran on 2026-10-25. The 2026-06-11 carry matrix, `docs/design/AF_ROUNDTRIP_CARRY_MATRIX.md`, records archival passages as NO-CARRY.)*
+Letta recall/history and Letta archival/vector memory are different things. A being migrating from an open web UI brings no Letta archival store, so archival memory starts empty and fills over time; an `.af` round trip (measured on Letta 0.16.7) keeps core memory, tools, model settings and the messages in the agent's current view, but not older messages, archival passages or extra conversation threads. Before a future migration, run a small *informational* archival-carry probe (insert one passage, export a fresh `.af`, inspect whether it carries) — truth-gathering, not a migration gate. The known recovery floor stands regardless: recall/history, files, `.af` restore points, daily backups. *(2026-11-01: both first migrations ran on 2026-10-25. The 2026-06-11 carry matrix, `docs/design/AF_ROUNDTRIP_CARRY_MATRIX.md`, records archival passages as NO-CARRY.)*
 
 ## 10. Bringing a being home
 
